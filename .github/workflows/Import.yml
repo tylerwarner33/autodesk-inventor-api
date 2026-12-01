@@ -1,0 +1,111 @@
+# Imports the Inventor API files of a release or an update from the Autodesk download links, builds the packages to
+# check them, and opens a pull request. It publishes nothing. After the merge, the Release workflow publishes.
+#
+# Docs/Autodesk-Installers.md tells where to find the links. The repository setting "Allow GitHub Actions to create
+# and approve pull requests" must be on.
+name: Import
+
+on:
+  workflow_dispatch:
+    inputs:
+      media:
+        description: 'Release media URL (the .7z of the direct download, 2025 and later)'
+        type: string
+        required: true
+      update:
+        description: 'Update .exe URL. Empty imports the release (RTM) files.'
+        type: string
+        required: false
+
+concurrency:
+  group: import
+
+jobs:
+  import:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      # Environment variables, so the inputs are never part of the script text.
+      MEDIA: ${{ inputs.media }}
+      UPDATE: ${{ inputs.update }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Import Files
+        id: import
+        shell: pwsh
+        run: |
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{ n = 'Free (GB)'; e = { [math]::Round($_.Free / 1GB, 1) } }
+
+          $arguments = @{ Media = $env:MEDIA; WorkFolder = $env:RUNNER_TEMP }
+          if ($env:UPDATE) {
+              $arguments.Update = $env:UPDATE
+          }
+
+          $result = ./Tools/Import-InventorApi.ps1 @arguments
+          $result | Format-List
+
+          "version=$($result.Version)" >> $env:GITHUB_OUTPUT
+          "patches=$($result.Patches)" >> $env:GITHUB_OUTPUT
+          "removed=$($result.Removed)" >> $env:GITHUB_OUTPUT
+
+      - name: Build NuGet Packages
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.import.outputs.version }}
+        run: ./Tools/Build-Packages.ps1 -Version $env:VERSION
+
+      - name: Open Pull Request
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.import.outputs.version }}
+          PATCHES: ${{ steps.import.outputs.patches }}
+          REMOVED: ${{ steps.import.outputs.removed }}
+        run: |
+          $branch = "content/inventor-$env:VERSION"
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --create $branch
+          git add --all -- Source/Content
+          git commit --message "Import the Inventor $env:VERSION API files"
+          if ($LASTEXITCODE -ne 0) {
+              throw 'The commit failed.'
+          }
+
+          git push --set-upstream origin $branch
+          if ($LASTEXITCODE -ne 0) {
+              throw "The push of $branch failed."
+          }
+
+          $files = (Get-ChildItem "Source/Content/$env:VERSION" -File | ForEach-Object {
+              $fileVersion = $_.VersionInfo.FileVersion
+              "| ``$($_.Name)`` | $($_.Length) | $($fileVersion ? $fileVersion : '-') |"
+          }) -join "`n"
+
+          $body = @"
+          Imports the Inventor $env:VERSION API files. Publish them with the Release workflow after the merge.
+
+          - Release media: $env:MEDIA
+          - Update: $($env:UPDATE ? $env:UPDATE : 'none (release files)')
+          - Patches applied: $($env:PATCHES ? $env:PATCHES : 'none')
+          - Folders removed: $($env:REMOVED ? $env:REMOVED : 'none')
+
+          | File | Size (bytes) | File version |
+          | --- | --- | --- |
+          $files
+          "@
+
+          gh pr create --base main --head $branch --title "Import the Inventor $env:VERSION API files" --body $body
+          if ($LASTEXITCODE -ne 0) {
+              throw 'The pull request failed.'
+          }

@@ -1,13 +1,15 @@
 # Development
 
 How to build the packages and add an Inventor release or update. To publish them, read
-[Publishing](Publishing.md).
+[Publishing](Publishing.md). For the Autodesk download links and installer formats, read
+[Autodesk Inventor installers](Autodesk-Installers.md).
 
 ## Requirements
 
 - Windows.
 - [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows).
 - The .NET 10 SDK.
+- [7-Zip](https://www.7-zip.org/), to run the import. The GitHub Windows runners have it.
 
 ## Repository layout
 
@@ -16,9 +18,9 @@ How to build the packages and add an Inventor release or update. To publish them
 | `Packages.json` | The packages, their dependencies, and the framework of each release. Their order is the build order. |
 | `Tools/` | The import and build scripts |
 | `Source/` | The pack project |
-| `Source/Content/` | The Autodesk files, one folder for each version |
+| `Source/Content/` | The Autodesk files, one folder for each release (the newest update) |
 | `.nuget/` | The icon of the packages |
-| `.github/workflows/` | The manual publish workflow |
+| `.github/workflows/` | The manual Import and Release workflows |
 | `artifacts/` | The built packages. Not in Git. |
 
 ## Build the packages
@@ -59,22 +61,37 @@ cache and build the same version again, NuGet keeps the old copy: delete
 
 ## Add a release or an update
 
-1. For a new release, add the year and its framework to `releases` in `Packages.json`.
-2. Import the files into `Source/Content/<version>/`. The script accepts an Inventor installation folder or an
-	installer media `.zip` file. It installs nothing, and it accepts only files with a valid Autodesk signature.
+`Source/Content/` keeps one folder for each release: the newest update. The import gets the files from the Autodesk
+download links, installs nothing, and runs no Autodesk program. [Autodesk Inventor installers](Autodesk-Installers.md)
+tells where to find the links and how the import uses them.
 
-	```powershell
-	./Tools/Import-InventorApi.ps1 -Source "$env:ProgramFiles\Autodesk\Inventor 2027"
-	```
+1. For a new release, add the year and its framework to `releases` in `Packages.json`, and merge that change.
+2. Select **Actions**, **Import**, and **Run workflow**. Give:
+	- **media** - the URL of the release media `.7z` (the second file of the direct download).
+	- **update** - the URL of the newest update `.exe`. Leave it empty to import the release (RTM) files.
+3. The workflow imports the files, builds the packages to check them, and opens a pull request with the URLs and
+	the file versions. Review it and merge it.
+4. Publish with the Release workflow. Read [Publishing](Publishing.md).
 
-	```powershell
-	./Tools/Import-InventorApi.ps1 -Source "$env:USERPROFILE\Downloads\Inventor_2021.zip"
-	```
+To run the import on your computer, you also need [7-Zip](https://www.7-zip.org/). A source can be a URL or a file
+that you downloaded:
 
-3. Build the packages.
+```powershell
+./Tools/Import-InventorApi.ps1 -Media '<release media .7z URL or path>' -Update '<update .exe URL or path>'
+```
 
-The version comes from the file version of `Autodesk.iLogic.Interfaces.dll` (ex. `29.40.40700` is `2025.4.0`). If
-the script reads a wrong version, give the correct one with `-Version`. An update gets its own version folder. A
-`.msp` update patch is not a source: install the update, then import from the installation folder.
+The import:
 
-The files of 2020 to 2024 come from installer media. The files of 2025 and later come from an installation.
+- Accepts a URL only on an `autodesk.com` host, with `https`.
+- Applies the patches of the update to the release files, in their sequence. Each patch must target the release
+	version or the result of the patch before it.
+- Accepts only `.dll` files with a valid Autodesk signature.
+- Reads the version from the file version of `Autodesk.iLogic.Interfaces.dll` (ex. `30.10.23300` is `2026.1.0`). If
+	it reads a wrong version, give the correct one with `-Version`.
+- Removes the older folder of the same release. It stops if a newer folder exists, and if the same folder exists
+	(use `-Force` to replace it).
+
+For a release before 2025, `-Media` also accepts a `.zip` file of the installer media, without `-Update`.
+
+The files of 2020 to 2027 now in `Source/Content/` came from installer media and local installations, before this
+import existed.

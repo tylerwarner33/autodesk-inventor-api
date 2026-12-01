@@ -1,18 +1,24 @@
 # Autodesk Inventor API packages
 
 Builds unofficial NuGet reference packages from the Autodesk Inventor and iLogic assemblies in `Source/Content/`.
-See `README.md` for the packages and the version rule, `Docs/Development.md` for the build and import commands, and
-`Docs/Publishing.md` for the Release workflow.
+See `README.md` for the packages and the version rule, `Docs/Development.md` for the build and import commands,
+`Docs/Autodesk-Installers.md` for the Autodesk download links and installer formats, and `Docs/Publishing.md` for
+the Release workflow.
 
 ## Rules
 
 - **`Source/Content/` holds Autodesk files**, which the owner keeps in this public repository. Add them only with
-	`Tools/Import-InventorApi.ps1`, which checks the Autodesk signature. Do not edit them, and do not change their
-	line endings. Add no other Autodesk files.
+	`Tools/Import-InventorApi.ps1` (or the `Import` workflow, which runs it), which checks the Autodesk signature. Do
+	not edit them, and do not change their line endings. Add no other Autodesk files, ex. release (RTM) base files or
+	`.msp` patches.
+- **One folder for each release in `Source/Content/`:** the newest update. The import removes the older folder.
+- **Download Autodesk files only from an `autodesk.com` host.** Do not use a link from another site, even when it
+	names an Autodesk file.
 - **Do not publish a package** to nuget.org or another shared feed unless the owner tells you to. This includes a
 	start of the `Release` workflow. A published version cannot be replaced.
 - **Keep the name `.github/workflows/Release.yml`.** The Trusted Publishing policy on NuGet.org names the file. Do
 	not add a push or tag trigger.
+- **The `Import` workflow publishes nothing.** It opens a pull request. Do not make it publish or merge.
 - **Do not mark a package or an Autodesk file as MIT.** The packages use `NOTICE.md` as their license file.
 - **Keep `ref/<framework>/` in each package.** Do not add a `lib/` folder. Consumers must not copy the assemblies.
 - **The folder `Content` matches the `<Content>` item** in the pack project. Keep the two names the same.
