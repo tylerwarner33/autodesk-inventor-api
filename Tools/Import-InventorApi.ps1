@@ -81,20 +81,20 @@ $installRoot = 'PF\ADSK\INV'
 
 # The files to look for: each DLL, and the XML documentation beside it when there is one.
 $wantedFiles = foreach ($package in $manifest.packages) {
-	$folder = $package.folder.Replace('/', '\')
-	[pscustomobject]@{ Folder = $folder; Name = "$($package.assembly).dll"; Required = $true }
-	[pscustomobject]@{ Folder = $folder; Name = "$($package.assembly).xml"; Required = $package.xml }
+	$releaseFolder = $package.folder.Replace('/', '\')
+	[pscustomobject]@{ Folder = $releaseFolder; Name = "$($package.assembly).dll"; Required = $true }
+	[pscustomobject]@{ Folder = $releaseFolder; Name = "$($package.assembly).xml"; Required = $package.xml }
 }
 
 function Get-SevenZip {
-	$command = Get-Command 7z -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-	if ($command) {
-		return $command.Source
+	$sevenZipCommand = Get-Command 7z -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+	if ($sevenZipCommand) {
+		return $sevenZipCommand.Source
 	}
 
-	$path = Join-Path $env:ProgramFiles '7-Zip' '7z.exe'
-	if (Test-Path -LiteralPath $path) {
-		return $path
+	$defaultPath = Join-Path $env:ProgramFiles '7-Zip' '7z.exe'
+	if (Test-Path -LiteralPath $defaultPath) {
+		return $defaultPath
 	}
 
 	throw '7-Zip is necessary. Install it, or put 7z.exe in PATH.'
@@ -126,107 +126,107 @@ function Assert-AutodeskUri([uri] $Uri) {
 	}
 }
 
-function Get-SourceFile([string] $Value, [string] $Folder) {
-	if (-not (Test-Url $Value)) {
-		return (Resolve-Path -LiteralPath $Value).ProviderPath
+function Get-SourceFile([string] $Source, [string] $DownloadFolder) {
+	if (-not (Test-Url $Source)) {
+		return (Resolve-Path -LiteralPath $Source).ProviderPath
 	}
 
-	$uri = [uri] $Value
-	Assert-AutodeskUri $uri
+	$sourceUri = [uri] $Source
+	Assert-AutodeskUri $sourceUri
 
-	$path = Join-Path $Folder ([System.IO.Path]::GetFileName($uri.AbsolutePath))
-	Write-Host "Download $($uri.AbsoluteUri)"
+	$downloadPath = Join-Path $DownloadFolder ([System.IO.Path]::GetFileName($sourceUri.AbsolutePath))
+	Write-Host "Download $($sourceUri.AbsoluteUri)"
 
 	# The script follows the redirects itself, so each host gets the same check. The total time has no limit, but a
-	# connection that sends no data for $idle stops the download.
-	$idle = [timespan]::FromMinutes(2)
-	$handler = [System.Net.Http.SocketsHttpHandler]::new()
-	$handler.AllowAutoRedirect = $false
-	$handler.ConnectTimeout = [timespan]::FromMinutes(1)
-	$client = [System.Net.Http.HttpClient]::new($handler)
-	$client.Timeout = [System.Threading.Timeout]::InfiniteTimeSpan
-	$response = $null
-	$cancel = [System.Threading.CancellationTokenSource]::new()
+	# connection that sends no data for $idleTimeout stops the download.
+	$idleTimeout = [timespan]::FromMinutes(2)
+	$httpHandler = [System.Net.Http.SocketsHttpHandler]::new()
+	$httpHandler.AllowAutoRedirect = $false
+	$httpHandler.ConnectTimeout = [timespan]::FromMinutes(1)
+	$httpClient = [System.Net.Http.HttpClient]::new($httpHandler)
+	$httpClient.Timeout = [System.Threading.Timeout]::InfiniteTimeSpan
+	$httpResponse = $null
+	$cancellation = [System.Threading.CancellationTokenSource]::new()
 
 	try {
-		for ($redirects = 0; ; $redirects++) {
-			$cancel.CancelAfter($idle)
-			$response = $client.GetAsync($uri, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead, $cancel.Token).GetAwaiter().GetResult()
-			$status = [int] $response.StatusCode
-			if ($status -lt 300 -or $status -ge 400) {
+		for ($redirectCount = 0; ; $redirectCount++) {
+			$cancellation.CancelAfter($idleTimeout)
+			$httpResponse = $httpClient.GetAsync($sourceUri, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead, $cancellation.Token).GetAwaiter().GetResult()
+			$statusCode = [int] $httpResponse.StatusCode
+			if ($statusCode -lt 300 -or $statusCode -ge 400) {
 				break
 			}
 
-			$location = $response.Headers.Location
-			$response.Dispose()
-			$response = $null
-			if (-not $location -or $redirects -ge 10) {
-				throw "'$Value' gives more than 10 redirects, or a redirect without a location."
+			$redirectLocation = $httpResponse.Headers.Location
+			$httpResponse.Dispose()
+			$httpResponse = $null
+			if (-not $redirectLocation -or $redirectCount -ge 10) {
+				throw "'$Source' gives more than 10 redirects, or a redirect without a location."
 			}
 
-			$uri = $location.IsAbsoluteUri ? $location : [uri]::new($uri, $location)
-			Assert-AutodeskUri $uri
+			$sourceUri = $redirectLocation.IsAbsoluteUri ? $redirectLocation : [uri]::new($sourceUri, $redirectLocation)
+			Assert-AutodeskUri $sourceUri
 		}
 
-		$null = $response.EnsureSuccessStatusCode()
-		$length = $response.Content.Headers.ContentLength
-		$stream = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
-		$file = [System.IO.File]::Create($path)
+		$null = $httpResponse.EnsureSuccessStatusCode()
+		$expectedLength = $httpResponse.Content.Headers.ContentLength
+		$responseStream = $httpResponse.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+		$fileStream = [System.IO.File]::Create($downloadPath)
 		try {
 			$buffer = [byte[]]::new(1MB)
 			while ($true) {
-				$cancel.CancelAfter($idle)
-				$read = $stream.ReadAsync($buffer, 0, $buffer.Length, $cancel.Token).GetAwaiter().GetResult()
-				if ($read -eq 0) {
+				$cancellation.CancelAfter($idleTimeout)
+				$bytesRead = $responseStream.ReadAsync($buffer, 0, $buffer.Length, $cancellation.Token).GetAwaiter().GetResult()
+				if ($bytesRead -eq 0) {
 					break
 				}
-				$file.Write($buffer, 0, $read)
+				$fileStream.Write($buffer, 0, $bytesRead)
 			}
-			$written = $file.Length
+			$bytesWritten = $fileStream.Length
 		}
 		finally {
-			$file.Dispose()
-			$stream.Dispose()
+			$fileStream.Dispose()
+			$responseStream.Dispose()
 		}
 
-		if ($null -ne $length -and $written -ne $length) {
-			throw "The download of '$Value' stopped at $written of $length bytes."
+		if ($null -ne $expectedLength -and $bytesWritten -ne $expectedLength) {
+			throw "The download of '$Source' stopped at $bytesWritten of $expectedLength bytes."
 		}
 	}
 	catch {
-		if ($cancel.IsCancellationRequested) {
-			throw "The download of '$Value' received no data for $($idle.TotalMinutes) minutes."
+		if ($cancellation.IsCancellationRequested) {
+			throw "The download of '$Source' received no data for $($idleTimeout.TotalMinutes) minutes."
 		}
 		throw
 	}
 	finally {
-		if ($response) {
-			$response.Dispose()
+		if ($httpResponse) {
+			$httpResponse.Dispose()
 		}
-		$cancel.Dispose()
-		$client.Dispose()
+		$cancellation.Dispose()
+		$httpClient.Dispose()
 	}
 
-	return $path
+	return $downloadPath
 }
 
 function Get-FileVersion([string] $Path) {
-	$info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($Path)
-	[version]::new($info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart)
+	$versionInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($Path)
+	[version]::new($versionInfo.FileMajorPart, $versionInfo.FileMinorPart, $versionInfo.FileBuildPart, $versionInfo.FilePrivatePart)
 }
 
 # A file in a patch cabinet is a binary delta (PA19) or a complete file.
 function Test-PatchDelta([string] $Path) {
 	$header = [byte[]]::new(4)
-	$stream = [System.IO.File]::OpenRead($Path)
+	$fileStream = [System.IO.File]::OpenRead($Path)
 	try {
-		$read = $stream.Read($header, 0, 4)
+		$bytesRead = $fileStream.Read($header, 0, 4)
 	}
 	finally {
-		$stream.Dispose()
+		$fileStream.Dispose()
 	}
 
-	$read -eq 4 -and [System.Text.Encoding]::ASCII.GetString($header) -eq 'PA19'
+	$bytesRead -eq 4 -and [System.Text.Encoding]::ASCII.GetString($header) -eq 'PA19'
 }
 
 function Assert-AutodeskSignature([string] $Path) {
@@ -239,16 +239,16 @@ function Assert-AutodeskSignature([string] $Path) {
 }
 
 # Windows Installer through its COM API. The database opens read only.
-function Get-MsiRows([string] $Path, [string] $Query) {
+function Get-MsiRows([string] $DatabasePath, [string] $Query) {
 	$installer = New-Object -ComObject WindowsInstaller.Installer
-	$database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($Path, 0))
+	$database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($DatabasePath, 0))
 	$view = $database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $database, @($Query))
 	$null = $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null)
 
 	try {
 		while ($record = $view.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $view, $null)) {
-			$count = $record.GetType().InvokeMember('FieldCount', 'GetProperty', $null, $record, $null)
-			, @(foreach ($column in 1..$count) {
+			$columnCount = $record.GetType().InvokeMember('FieldCount', 'GetProperty', $null, $record, $null)
+			, @(foreach ($column in 1..$columnCount) {
 					$record.GetType().InvokeMember('StringData', 'GetProperty', $null, $record, @([int] $column))
 				})
 		}
@@ -262,123 +262,123 @@ function Get-MsiRows([string] $Path, [string] $Query) {
 
 function Get-PatchInfo([string] $Path) {
 	$installer = New-Object -ComObject WindowsInstaller.Installer
-	$xml = [xml] $installer.GetType().InvokeMember('ExtractPatchXMLData', 'InvokeMethod', $null, $installer, @($Path))
-	$product = $xml.MsiPatch.TargetProduct
+	$patchXml = [xml] $installer.GetType().InvokeMember('ExtractPatchXMLData', 'InvokeMethod', $null, $installer, @($Path))
+	$targetProduct = $patchXml.MsiPatch.TargetProduct
 
 	[pscustomobject]@{
 		Path           = $Path
 		Name           = Split-Path -Leaf $Path
-		ProductCode    = $product.TargetProductCode.'#text'
-		TargetVersion  = [version] $product.TargetVersion.'#text'
-		UpdatedVersion = $product['UpdatedVersion'] ? [version] $product.UpdatedVersion : $null
-		Sequence       = [version] $xml.MsiPatch.SequenceData.Sequence
+		ProductCode    = $targetProduct.TargetProductCode.'#text'
+		TargetVersion  = [version] $targetProduct.TargetVersion.'#text'
+		UpdatedVersion = $targetProduct['UpdatedVersion'] ? [version] $targetProduct.UpdatedVersion : $null
+		Sequence       = [version] $patchXml.MsiPatch.SequenceData.Sequence
 	}
 }
 
 # Windows Installer compares the target version by major, minor, and build (MajorMinorUpdate).
-function Test-SameBuild([version] $A, [version] $B) {
-	$A.Major -eq $B.Major -and $A.Minor -eq $B.Minor -and $A.Build -eq $B.Build
+function Test-SameBuild([version] $FirstVersion, [version] $SecondVersion) {
+	$FirstVersion.Major -eq $SecondVersion.Major -and $FirstVersion.Minor -eq $SecondVersion.Minor -and $FirstVersion.Build -eq $SecondVersion.Build
 }
 
 # The File key of each wanted file. A patch cabinet names its files by these keys. The same file name can occur in
 # more than one folder, so the key comes from the folder of the File, Component, and Directory tables.
-function Get-FileKeys([string] $Msi) {
+function Get-FileKeys([string] $MsiPath) {
 	$directories = @{}
-	foreach ($row in Get-MsiRows $Msi 'SELECT `Directory`,`Directory_Parent`,`DefaultDir` FROM `Directory`') {
+	foreach ($directoryRow in Get-MsiRows $MsiPath 'SELECT `Directory`,`Directory_Parent`,`DefaultDir` FROM `Directory`') {
 		# DefaultDir is "[short|]long", or "target:source". The administrative image uses the source name.
-		$name = ($row[2] -split ':')[-1]
-		$directories[$row[0]] = @{ Parent = $row[1]; Name = ($name -split '\|')[-1] }
+		$sourceName = ($directoryRow[2] -split ':')[-1]
+		$directories[$directoryRow[0]] = @{ Parent = $directoryRow[1]; Name = ($sourceName -split '\|')[-1] }
 	}
 
 	$components = @{}
-	foreach ($row in Get-MsiRows $Msi 'SELECT `Component`,`Directory_` FROM `Component`') {
-		$components[$row[0]] = $row[1]
+	foreach ($componentRow in Get-MsiRows $MsiPath 'SELECT `Component`,`Directory_` FROM `Component`') {
+		$components[$componentRow[0]] = $componentRow[1]
 	}
 
-	$paths = @{}
-	foreach ($row in Get-MsiRows $Msi 'SELECT `File`,`Component_`,`FileName` FROM `File`') {
-		$name = ($row[2] -split '\|')[-1]
-		if ($name -notin $wantedFiles.Name) {
+	$fileKeysByPath = @{}
+	foreach ($fileRow in Get-MsiRows $MsiPath 'SELECT `File`,`Component_`,`FileName` FROM `File`') {
+		$fileName = ($fileRow[2] -split '\|')[-1]
+		if ($fileName -notin $wantedFiles.Name) {
 			continue
 		}
 
-		$parts = @()
-		$id = $components[$row[1]]
-		while ($id -and $directories.ContainsKey($id)) {
-			$entry = $directories[$id]
-			if ($entry.Parent -and $entry.Name -ne '.') {
-				$parts = , $entry.Name + $parts
+		$pathParts = @()
+		$directoryId = $components[$fileRow[1]]
+		while ($directoryId -and $directories.ContainsKey($directoryId)) {
+			$directoryEntry = $directories[$directoryId]
+			if ($directoryEntry.Parent -and $directoryEntry.Name -ne '.') {
+				$pathParts = , $directoryEntry.Name + $pathParts
 			}
-			$id = $entry.Parent
+			$directoryId = $directoryEntry.Parent
 		}
 
-		$path = (($parts + $name) -join '\')
-		if ($paths.ContainsKey($path)) {
-			throw "Inventor.msi has more than one file at '$path'."
+		$filePath = (($pathParts + $fileName) -join '\')
+		if ($fileKeysByPath.ContainsKey($filePath)) {
+			throw "Inventor.msi has more than one file at '$filePath'."
 		}
 
-		$paths[$path] = $row[0]
+		$fileKeysByPath[$filePath] = $fileRow[0]
 	}
 
-	$keys = @{}
-	foreach ($file in $wantedFiles) {
-		$path = "$installRoot\$($file.Folder)\$($file.Name)"
-		if ($paths.ContainsKey($path)) {
-			$keys[$path] = $paths[$path]
+	$wantedFileKeys = @{}
+	foreach ($wantedFile in $wantedFiles) {
+		$filePath = "$installRoot\$($wantedFile.Folder)\$($wantedFile.Name)"
+		if ($fileKeysByPath.ContainsKey($filePath)) {
+			$wantedFileKeys[$filePath] = $fileKeysByPath[$filePath]
 		}
 	}
 
-	return $keys
+	return $wantedFileKeys
 }
 
-# Extracts the wanted files of the release media to <Folder>\x64\INV\PF\ADSK\INV\..., and Inventor.msi from a .7z.
-function Expand-Media([string] $Path, [string] $Folder) {
-	$extension = [System.IO.Path]::GetExtension($Path)
+# Extracts the wanted files of the release media to <OutputFolder>\x64\INV\PF\ADSK\INV\..., and Inventor.msi from a .7z.
+function Expand-Media([string] $MediaPath, [string] $OutputFolder) {
+	$extension = [System.IO.Path]::GetExtension($MediaPath)
 
 	if ($extension -eq '.7z') {
-		$entries = @("$mediaRoot\Inventor.msi") + @($wantedFiles | ForEach-Object { "$mediaRoot\$installRoot\$($_.Folder)\$($_.Name)" })
-		$null = Invoke-SevenZip (@('x', $Path, "-o$Folder", '-y') + $entries)
+		$archiveEntries = @("$mediaRoot\Inventor.msi") + @($wantedFiles | ForEach-Object { "$mediaRoot\$installRoot\$($_.Folder)\$($_.Name)" })
+		$null = Invoke-SevenZip (@('x', $MediaPath, "-o$OutputFolder", '-y') + $archiveEntries)
 		return
 	}
 
 	if ($extension -ne '.zip') {
-		throw "'$Path' is not a .7z or .zip release media."
+		throw "'$MediaPath' is not a .7z or .zip release media."
 	}
 
-	$zip = [System.IO.Compression.ZipFile]::OpenRead($Path)
+	$zipArchive = [System.IO.Compression.ZipFile]::OpenRead($MediaPath)
 	try {
-		foreach ($file in $wantedFiles) {
+		foreach ($wantedFile in $wantedFiles) {
 			# The full suffix excludes the older interop copies.
-			$suffix = "/$mediaRoot/$installRoot/$($file.Folder)/$($file.Name)".Replace('\', '/')
-			$found = @($zip.Entries | Where-Object {
-					$_.FullName.Replace('\', '/').EndsWith($suffix, [StringComparison]::OrdinalIgnoreCase)
+			$entrySuffix = "/$mediaRoot/$installRoot/$($wantedFile.Folder)/$($wantedFile.Name)".Replace('\', '/')
+			$matchingEntries = @($zipArchive.Entries | Where-Object {
+					$_.FullName.Replace('\', '/').EndsWith($entrySuffix, [StringComparison]::OrdinalIgnoreCase)
 				})
 
-			if ($found.Count -gt 1) {
-				throw "'$Path' holds more than one '$($file.Name)'."
+			if ($matchingEntries.Count -gt 1) {
+				throw "'$MediaPath' holds more than one '$($wantedFile.Name)'."
 			}
 
-			if ($found.Count -eq 1) {
+			if ($matchingEntries.Count -eq 1) {
 				# The destination name comes from Packages.json, never from the zip entry.
-				$target = Join-Path $Folder $mediaRoot $installRoot $file.Folder $file.Name
-				$null = New-Item -ItemType Directory -Force (Split-Path $target)
-				[System.IO.Compression.ZipFileExtensions]::ExtractToFile($found[0], $target)
+				$targetPath = Join-Path $OutputFolder $mediaRoot $installRoot $wantedFile.Folder $wantedFile.Name
+				$null = New-Item -ItemType Directory -Force (Split-Path $targetPath)
+				[System.IO.Compression.ZipFileExtensions]::ExtractToFile($matchingEntries[0], $targetPath)
 			}
 		}
 	}
 	finally {
-		$zip.Dispose()
+		$zipArchive.Dispose()
 	}
 }
 
-# Applies the patches of an update .exe to the RTM files in <Tree>\x64\INV\PF\ADSK\INV\...
-function Install-UpdatePatch([string] $UpdatePath, [string] $Tree, [string] $Folder) {
+# Applies the patches of an update .exe to the RTM files in <MediaTree>\x64\INV\PF\ADSK\INV\...
+function Install-UpdatePatch([string] $UpdatePath, [string] $MediaTree, [string] $WorkPath) {
 	Assert-AutodeskSignature $UpdatePath
 
-	$msi = Join-Path $Tree $mediaRoot 'Inventor.msi'
-	$property = @{}
-	foreach ($row in Get-MsiRows $msi "SELECT ``Property``,``Value`` FROM ``Property`` WHERE ``Property``='ProductCode' OR ``Property``='ProductVersion'") {
-		$property[$row[0]] = $row[1]
+	$msiPath = Join-Path $MediaTree $mediaRoot 'Inventor.msi'
+	$productProperties = @{}
+	foreach ($propertyRow in Get-MsiRows $msiPath "SELECT ``Property``,``Value`` FROM ``Property`` WHERE ``Property``='ProductCode' OR ``Property``='ProductVersion'") {
+		$productProperties[$propertyRow[0]] = $propertyRow[1]
 	}
 
 	$patchNames = @(Get-ArchiveEntry $UpdatePath | Where-Object { $_ -match '^x64\\INV\\Inventor\.[\d.]+\.msp$' })
@@ -386,119 +386,119 @@ function Install-UpdatePatch([string] $UpdatePath, [string] $Tree, [string] $Fol
 		throw "'$(Split-Path -Leaf $UpdatePath)' holds no x64\INV\Inventor.<version>.msp."
 	}
 
-	$patchFolder = Join-Path $Folder 'patches'
+	$patchFolder = Join-Path $WorkPath 'patches'
 	$null = Invoke-SevenZip (@('e', $UpdatePath, "-o$patchFolder", '-y') + $patchNames)
 
-	$patches = foreach ($name in $patchNames) {
-		$info = Get-PatchInfo (Join-Path $patchFolder (Split-Path -Leaf $name))
-		if ($info.ProductCode -ne $property.ProductCode) {
-			throw "$($info.Name) is for product $($info.ProductCode), not $($property.ProductCode) of the release media."
+	$patches = foreach ($patchName in $patchNames) {
+		$patchInfo = Get-PatchInfo (Join-Path $patchFolder (Split-Path -Leaf $patchName))
+		if ($patchInfo.ProductCode -ne $productProperties.ProductCode) {
+			throw "$($patchInfo.Name) is for product $($patchInfo.ProductCode), not $($productProperties.ProductCode) of the release media."
 		}
-		$info
+		$patchInfo
 	}
 
-	$keys = Get-FileKeys $msi
+	$fileKeys = Get-FileKeys $msiPath
 
 	# A wanted file without a key would keep its RTM bytes and get the version of the update.
-	$noKey = @($wantedFiles | ForEach-Object { "$installRoot\$($_.Folder)\$($_.Name)" } | Where-Object {
-			(Test-Path -LiteralPath (Join-Path $Tree $mediaRoot $_)) -and -not $keys.ContainsKey($_)
+	$filesWithoutKey = @($wantedFiles | ForEach-Object { "$installRoot\$($_.Folder)\$($_.Name)" } | Where-Object {
+			(Test-Path -LiteralPath (Join-Path $MediaTree $mediaRoot $_)) -and -not $fileKeys.ContainsKey($_)
 		})
-	if ($noKey.Count -gt 0) {
-		throw "Inventor.msi has no File key for $($noKey -join ', ')."
+	if ($filesWithoutKey.Count -gt 0) {
+		throw "Inventor.msi has no File key for $($filesWithoutKey -join ', ')."
 	}
 
 	# The versions before the patches. A DLL with the iLogic version in the release media must have it after the
 	# patches too. The interop of 2025 and older has its own version, so the check does not include it.
-	$dlls = @($keys.Keys | Where-Object { $_ -like '*.dll' })
-	$anchor = @($dlls | Where-Object { (Split-Path -Leaf $_) -eq 'Autodesk.iLogic.Interfaces.dll' })
-	if ($anchor.Count -ne 1) {
+	$dllPaths = @($fileKeys.Keys | Where-Object { $_ -like '*.dll' })
+	$iLogicInterfacesPath = @($dllPaths | Where-Object { (Split-Path -Leaf $_) -eq 'Autodesk.iLogic.Interfaces.dll' })
+	if ($iLogicInterfacesPath.Count -ne 1) {
 		throw 'The release media does not contain Autodesk.iLogic.Interfaces.dll.'
 	}
-	$anchor = $anchor[0]
-	$rtmVersions = @{}
-	foreach ($dll in $dlls) {
-		$rtmVersions[$dll] = Get-FileVersion (Join-Path $Tree $mediaRoot $dll)
+	$iLogicInterfacesPath = $iLogicInterfacesPath[0]
+	$releaseMediaVersions = @{}
+	foreach ($dllPath in $dllPaths) {
+		$releaseMediaVersions[$dllPath] = Get-FileVersion (Join-Path $MediaTree $mediaRoot $dllPath)
 	}
 
-	$current = [version] $property.ProductVersion
-	$applied = @()
+	$currentVersion = [version] $productProperties.ProductVersion
+	$appliedPatches = @()
 
 	foreach ($patch in $patches | Sort-Object Sequence) {
-		if (-not (Test-SameBuild $patch.TargetVersion $current)) {
-			throw "$($patch.Name) targets $($patch.TargetVersion). The files are $current."
+		if (-not (Test-SameBuild $patch.TargetVersion $currentVersion)) {
+			throw "$($patch.Name) targets $($patch.TargetVersion). The files are $currentVersion."
 		}
 
 		Write-Host "Apply $($patch.Name) ($($patch.TargetVersion) to $($patch.UpdatedVersion ?? $patch.TargetVersion))"
 
-		$cabinetFolder = Join-Path $Folder "cabinet-$($patch.Sequence)"
+		$cabinetFolder = Join-Path $WorkPath "cabinet-$($patch.Sequence)"
 		$cabinets = @(Get-ArchiveEntry $patch.Path | Where-Object { $_ -match '^PCW_CAB_[^\\]+$' })
 		foreach ($cabinet in $cabinets) {
 			$null = Invoke-SevenZip @('e', $patch.Path, "-o$cabinetFolder", '-y', $cabinet)
-			$null = Invoke-SevenZip (@('e', (Join-Path $cabinetFolder $cabinet), "-o$cabinetFolder", '-y') + @($keys.Values))
+			$null = Invoke-SevenZip (@('e', (Join-Path $cabinetFolder $cabinet), "-o$cabinetFolder", '-y') + @($fileKeys.Values))
 		}
 
-		foreach ($path in $keys.Keys) {
-			$patchFile = Join-Path $cabinetFolder $keys[$path]
+		foreach ($filePath in $fileKeys.Keys) {
+			$patchFile = Join-Path $cabinetFolder $fileKeys[$filePath]
 			if (-not (Test-Path -LiteralPath $patchFile)) {
 				# The patch does not change this file.
 				continue
 			}
 
-			$file = Join-Path $Tree $mediaRoot $path
+			$targetFile = Join-Path $MediaTree $mediaRoot $filePath
 
 			if (Test-PatchDelta $patchFile) {
-				$newFile = "$file.new"
-				if (-not [InventorApi.MsPatch]::ApplyPatchToFileW($patchFile, $file, $newFile, 0)) {
-					$code = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
-					throw "The delta of $($patch.Name) does not apply to '$path' (Win32 error $code)."
+				$newTargetFile = "$targetFile.new"
+				if (-not [InventorApi.MsPatch]::ApplyPatchToFileW($patchFile, $targetFile, $newTargetFile, 0)) {
+					$win32Error = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
+					throw "The delta of $($patch.Name) does not apply to '$filePath' (Win32 error $win32Error)."
 				}
-				Move-Item -LiteralPath $newFile -Destination $file -Force
+				Move-Item -LiteralPath $newTargetFile -Destination $targetFile -Force
 			}
 			else {
 				# A complete file.
-				Copy-Item -LiteralPath $patchFile -Destination $file -Force
+				Copy-Item -LiteralPath $patchFile -Destination $targetFile -Force
 			}
 		}
 
 		# An update (a new minor version) changes the iLogic files. If the file did not change, the patch can have it
 		# under a File key that the release media does not have.
 		if ($patch.UpdatedVersion -and $patch.UpdatedVersion.Minor -ne $patch.TargetVersion.Minor) {
-			$anchorVersion = Get-FileVersion (Join-Path $Tree $mediaRoot $anchor)
-			if (-not (Test-SameBuild $anchorVersion $patch.UpdatedVersion)) {
-				throw "$($patch.Name) updates Inventor to $($patch.UpdatedVersion), but Autodesk.iLogic.Interfaces.dll is $anchorVersion."
+			$iLogicInterfacesVersion = Get-FileVersion (Join-Path $MediaTree $mediaRoot $iLogicInterfacesPath)
+			if (-not (Test-SameBuild $iLogicInterfacesVersion $patch.UpdatedVersion)) {
+				throw "$($patch.Name) updates Inventor to $($patch.UpdatedVersion), but Autodesk.iLogic.Interfaces.dll is $iLogicInterfacesVersion."
 			}
 		}
 
 		if ($patch.UpdatedVersion) {
-			$current = $patch.UpdatedVersion
+			$currentVersion = $patch.UpdatedVersion
 		}
-		$applied += $patch.Name
+		$appliedPatches += $patch.Name
 	}
 
-	$anchorVersion = Get-FileVersion (Join-Path $Tree $mediaRoot $anchor)
-	foreach ($dll in $dlls | Where-Object { $rtmVersions[$_] -eq $rtmVersions[$anchor] }) {
-		$dllVersion = Get-FileVersion (Join-Path $Tree $mediaRoot $dll)
-		if ($dllVersion -ne $anchorVersion) {
-			throw "'$dll' is $dllVersion, but Autodesk.iLogic.Interfaces.dll is $anchorVersion. In the release media, both were $($rtmVersions[$anchor])."
+	$iLogicInterfacesVersion = Get-FileVersion (Join-Path $MediaTree $mediaRoot $iLogicInterfacesPath)
+	foreach ($dllPath in $dllPaths | Where-Object { $releaseMediaVersions[$_] -eq $releaseMediaVersions[$iLogicInterfacesPath] }) {
+		$patchedDllVersion = Get-FileVersion (Join-Path $MediaTree $mediaRoot $dllPath)
+		if ($patchedDllVersion -ne $iLogicInterfacesVersion) {
+			throw "'$dllPath' is $patchedDllVersion, but Autodesk.iLogic.Interfaces.dll is $iLogicInterfacesVersion. In the release media, both were $($releaseMediaVersions[$iLogicInterfacesPath])."
 		}
 	}
 
-	return $applied
+	return $appliedPatches
 }
 
-function Get-PackageVersion([string] $Folder) {
-	$iLogic = (Get-Item -LiteralPath (Join-Path $Folder 'Autodesk.iLogic.Interfaces.dll')).VersionInfo
-	$interop = (Get-Item -LiteralPath (Join-Path $Folder 'Autodesk.Inventor.Interop.dll')).VersionInfo
+function Get-PackageVersion([string] $StagingFolder) {
+	$iLogicVersionInfo = (Get-Item -LiteralPath (Join-Path $StagingFolder 'Autodesk.iLogic.Interfaces.dll')).VersionInfo
+	$interopVersionInfo = (Get-Item -LiteralPath (Join-Path $StagingFolder 'Autodesk.Inventor.Interop.dll')).VersionInfo
 
-	if ($interop.FileMajorPart -ne $iLogic.FileMajorPart) {
-		throw "The interop ($($interop.FileVersion)) and iLogic ($($iLogic.FileVersion)) are from different releases."
+	if ($interopVersionInfo.FileMajorPart -ne $iLogicVersionInfo.FileMajorPart) {
+		throw "The interop ($($interopVersionInfo.FileVersion)) and iLogic ($($iLogicVersionInfo.FileVersion)) are from different releases."
 	}
 
 	# Software version 24 is Inventor 2020. A minor of 40 is update 4, and an older minor of 1 is update 1.
-	$year = $iLogic.FileMajorPart + 1996
-	$minor = $iLogic.FileMinorPart
-	$update = $minor -ge 10 ? [int][math]::Floor($minor / 10) : $minor
-	$patch = $iLogic.FileBuildPart % 100
+	$year = $iLogicVersionInfo.FileMajorPart + 1996
+	$minorVersion = $iLogicVersionInfo.FileMinorPart
+	$update = $minorVersion -ge 10 ? [int][math]::Floor($minorVersion / 10) : $minorVersion
+	$patch = $iLogicVersionInfo.FileBuildPart % 100
 
 	return "$year.$update.$patch"
 }
@@ -511,78 +511,78 @@ if ($mediaExtension -notin '.7z', '.zip') {
 if ($Update -and $mediaExtension -ne '.7z') {
 	throw 'An update needs a .7z release media, which holds Inventor.msi.'
 }
-foreach ($source in @($Media, $Update) | Where-Object { $_ -and (Test-Url $_) }) {
-	Assert-AutodeskUri ([uri] $source)
+foreach ($sourceValue in @($Media, $Update) | Where-Object { $_ -and (Test-Url $_) }) {
+	Assert-AutodeskUri ([uri] $sourceValue)
 }
 
 $sevenZip = Get-SevenZip
 
 # .NET and Windows Installer do not use the PowerShell location, so the work folder must be a full path.
 $WorkFolder = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($WorkFolder)
-$work = Join-Path $WorkFolder "inventor-api-$([guid]::NewGuid().ToString('N'))"
-$null = New-Item -ItemType Directory -Path $work
+$workPath = Join-Path $WorkFolder "inventor-api-$([guid]::NewGuid().ToString('N'))"
+$null = New-Item -ItemType Directory -Path $workPath
 
 try {
-	$mediaPath = Get-SourceFile $Media $work
-	$tree = Join-Path $work 'media'
-	Expand-Media $mediaPath $tree
+	$mediaPath = Get-SourceFile $Media $workPath
+	$mediaTree = Join-Path $workPath 'media'
+	Expand-Media $mediaPath $mediaTree
 
-	$patches = @()
+	$appliedPatches = @()
 	if ($Update) {
-		$updatePath = Get-SourceFile $Update $work
-		$patches = Install-UpdatePatch $updatePath $tree $work
+		$updatePath = Get-SourceFile $Update $workPath
+		$appliedPatches = Install-UpdatePatch $updatePath $mediaTree $workPath
 	}
 
-	$staging = Join-Path $work 'staging'
-	$null = New-Item -ItemType Directory -Path $staging
-	foreach ($file in $wantedFiles) {
-		$path = Join-Path $tree $mediaRoot $installRoot $file.Folder $file.Name
-		if (Test-Path -LiteralPath $path) {
-			Copy-Item -LiteralPath $path -Destination (Join-Path $staging $file.Name)
+	$stagingFolder = Join-Path $workPath 'staging'
+	$null = New-Item -ItemType Directory -Path $stagingFolder
+	foreach ($wantedFile in $wantedFiles) {
+		$mediaFilePath = Join-Path $mediaTree $mediaRoot $installRoot $wantedFile.Folder $wantedFile.Name
+		if (Test-Path -LiteralPath $mediaFilePath) {
+			Copy-Item -LiteralPath $mediaFilePath -Destination (Join-Path $stagingFolder $wantedFile.Name)
 		}
-		elseif ($file.Required) {
-			throw "The release media does not contain $($file.Folder)\$($file.Name)."
+		elseif ($wantedFile.Required) {
+			throw "The release media does not contain $($wantedFile.Folder)\$($wantedFile.Name)."
 		}
 	}
 
-	Get-ChildItem -LiteralPath $staging -Filter '*.dll' | ForEach-Object { Assert-AutodeskSignature $_.FullName }
+	Get-ChildItem -LiteralPath $stagingFolder -Filter '*.dll' | ForEach-Object { Assert-AutodeskSignature $_.FullName }
 
-	$packageVersion = $Version ? $Version : (Get-PackageVersion $staging)
-	$release = $packageVersion.Split('.')[0]
+	$packageVersion = $Version ? $Version : (Get-PackageVersion $stagingFolder)
+	$releaseYear = $packageVersion.Split('.')[0]
 
-	if ($release -notin $manifest.releases.PSObject.Properties.Name) {
-		throw "Inventor $release is not in the releases of Packages.json."
+	if ($releaseYear -notin $manifest.releases.PSObject.Properties.Name) {
+		throw "Inventor $releaseYear is not in the releases of Packages.json."
 	}
 
 	# One folder for each release: the newest update.
-	$sameRelease = @(Get-ChildItem -LiteralPath $contentFolder -Directory -ErrorAction SilentlyContinue |
-			Where-Object Name -Match "^$release\.\d+\.\d+$")
-	$newer = @($sameRelease | Where-Object { [version] $_.Name -gt [version] $packageVersion })
-	if ($newer.Count -gt 0) {
-		throw "Source/Content/ holds $($newer.Name -join ', '), which is newer than $packageVersion."
+	$sameReleaseFolders = @(Get-ChildItem -LiteralPath $contentFolder -Directory -ErrorAction SilentlyContinue |
+			Where-Object Name -Match "^$releaseYear\.\d+\.\d+$")
+	$newerFolders = @($sameReleaseFolders | Where-Object { [version] $_.Name -gt [version] $packageVersion })
+	if ($newerFolders.Count -gt 0) {
+		throw "Source/Content/ holds $($newerFolders.Name -join ', '), which is newer than $packageVersion."
 	}
 
-	$target = Join-Path $contentFolder $packageVersion
-	if ((Test-Path -LiteralPath $target) -and -not $Force) {
-		throw "'$target' exists. Use -Force to replace it."
+	$targetFolder = Join-Path $contentFolder $packageVersion
+	if ((Test-Path -LiteralPath $targetFolder) -and -not $Force) {
+		throw "'$targetFolder' exists. Use -Force to replace it."
 	}
 
-	foreach ($folder in $sameRelease) {
-		Remove-Item -LiteralPath $folder.FullName -Recurse -Force
+	foreach ($releaseFolder in $sameReleaseFolders) {
+		Remove-Item -LiteralPath $releaseFolder.FullName -Recurse -Force
 	}
 
-	$null = New-Item -ItemType Directory -Path $target -Force
-	Copy-Item -Path (Join-Path $staging '*') -Destination $target
+	$null = New-Item -ItemType Directory -Path $targetFolder -Force
+	Copy-Item -Path (Join-Path $stagingFolder '*') -Destination $targetFolder
 
 	[pscustomobject]@{
 		Version = $packageVersion
-		Files   = @(Get-ChildItem -LiteralPath $target -File).Count
-		Patches = $patches -join ', '
-		Removed = @($sameRelease | Where-Object Name -ne $packageVersion | ForEach-Object Name) -join ', '
+		Files   = @(Get-ChildItem -LiteralPath $targetFolder -File).Count
+		Patches = $appliedPatches -join ', '
+		Removed = @($sameReleaseFolders | Where-Object Name -ne $packageVersion | ForEach-Object Name) -join ', '
 	}
 }
 finally {
 	[System.GC]::Collect()
 	[System.GC]::WaitForPendingFinalizers()
-	Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+	Remove-Item -LiteralPath $workPath -Recurse -Force -ErrorAction SilentlyContinue
 }
