@@ -50,14 +50,6 @@
 			"xml": false,
 			"dependencies": [ "Interop", "iLogic.Interfaces" ],
 			"description": "Autodesk Inventor iLogic automation reference assembly."
-		},
-		{
-			"name": "iLogic.UiBuilderCore",
-			"assembly": "Autodesk.iLogic.UiBuilderCore",
-			"folder": "Bin",
-			"xml": true,
-			"dependencies": [],
-			"description": "Autodesk Inventor iLogic form builder core reference assembly."
 		}
 	]
 }
