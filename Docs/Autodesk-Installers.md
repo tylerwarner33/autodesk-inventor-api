@@ -42,9 +42,21 @@ You must sign in to find a link. A runner does not sign in to download the file.
 
 ### Autodesk Community
 
-The Installation & Licensing forum has a thread of direct links for each product year, ex.
-[2026 Product Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2026-product-download-links/m-p/13391653).
-The links in it point to Autodesk hosts. Check each link against Autodesk Account before you use it.
+The Installation & Licensing forum has a thread of direct links for each product year. The links in them point to
+Autodesk hosts. Check each link against Autodesk Account before you use it.
+
+| Year | Thread | Inventor Professional links in it (searched on 2026-12-01, all pages) |
+| --- | --- | --- |
+| 2022 | [2022 Products Direct Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2022-products-direct-download-links/m-p/10178655) | 3 parts, `Inventor_Pro_2022_English_Win_64bit_Dlm_00N_003.sfx.exe`, on `http://trial2.autodesk.com` |
+| 2023 | [2023 Product Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2023-product-download-links/m-p/11067891) | 3 parts, `Inventor_Pro_2023_English_Win_64bit_Dlm_00N_003.sfx.exe`, on `http://dds.autodesk.com` |
+| 2024 | [2024 Product Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2024-product-download-links/m-p/11835996) | 3 parts, `.sfx.exe`, on `efulfillment.autodesk.com`, with an `authparam` that can expire |
+| 2025 | [2025 Product Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2025-product-download-links/m-p/12663593) | The release media (`.exe` and `.7z`) |
+| 2026 | [2026 Product Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2026-product-download-links/m-p/13389658) | The release media (`.exe` and `.7z`) |
+| 2027 | [2027 Product Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2027-product-download-links/m-p/14055738) | The release media (`.exe` and `.7z`) |
+
+The threads have the release media only. None of them has an update link (`_Update.exe`), so get the update links
+from Autodesk Account. The media of 2024 and earlier is a self-extracting `.sfx.exe` in 3 parts. The import does
+not read that format yet, and it accepts only `https`.
 
 ### Do not use other hosts
 
@@ -71,6 +83,8 @@ These links worked without a sign-in on 2026-12-01.
 | --- | --- | --- | --- |
 | [Inventor_Professional_2026_English_Win_64bit_db_001_002.exe](https://efulfillment.autodesk.com/NetSWDLD/ODIS/prd/2026/INVPROSA/4262E5C6-0D93-3251-AD48-1E947463A640/SFX/Inventor_Professional_2026_English_Win_64bit_db_001_002.exe) | 16,366,984 | 2025-02-21 | Autodesk Community |
 | [Inventor_Professional_2026_English_Win_64bit_db_002_002.7z](https://efulfillment.autodesk.com/NetSWDLD/ODIS/prd/2026/INVPROSA/4262E5C6-0D93-3251-AD48-1E947463A640/SFX/Inventor_Professional_2026_English_Win_64bit_db_002_002.7z) | 5,656,993,836 | 2025-02-21 | Autodesk Community |
+| [Inventor_Professional_2025_English_Win_64bit_db_002_002.7z](https://efulfillment.autodesk.com/NetSWDLD/ODIS/prd/2025/INVPROSA/E578CB4E-CF55-3E4D-9A8A-213245140B78/SFX/Inventor_Professional_2025_English_Win_64bit_db_002_002.7z) | 5,666,639,373 | 2024-02-22 | Autodesk Community |
+| [Inventor_Professional_2027_English_Win_64bit_db_002_002.7z](https://efulfillment.autodesk.com/NetSWDLD/ODIS/prd/2027/INVPROSA/447AF3F0-5A11-3D54-B8C1-9D1C88C26148/SFX/Inventor_Professional_2027_English_Win_64bit_db_002_002.7z) | 6,158,455,679 | 2026-02-17 | Autodesk Community |
 | [Inventor_2026.1_Update.exe](https://up1.autodesk.com/prd/2026/INVPROSA/3FCBA473-C406-323B-90D9-C5444B41F43B/Inventor_2026.1_Update.exe) | 535,269,656 | 2025-07-09 | Third-party listing |
 | [Inventor_2025.3.2_Update.exe](https://up1.autodesk.com/prd/2025/INVPROSA/A03D2238-1632-3C5D-A8D8-9DDA4D4A06D9/Inventor_2025.3.2_Update.exe) | 690,251,656 | 2025-09-02 | Third-party listing |
 
@@ -241,7 +255,9 @@ such a patch, read the `!File` table of the patch transform.
 
 Not checked yet:
 
-- The RTM media of 2025 and 2027 (their links), and the format of the media of 2024 and earlier.
+- An import from the RTM media of 2025 and 2027. Their links work without a sign-in (checked on 2026-12-01).
+- The update links of 2025.4, 2026.4, and 2027.2. They are not in the Community threads.
+- An import from the 3-part `.sfx.exe` media of 2024 and earlier.
 - A double-dot bundle on its RTM media (ex. 2025.3.2: the 2025.3 patch, then the 2025.3.2 patch).
 - A run of the Import workflow on a hosted Windows runner (disk space and download speed). The workflow prints the
 	free disk space.
