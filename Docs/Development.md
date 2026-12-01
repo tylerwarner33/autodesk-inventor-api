@@ -70,6 +70,9 @@ tells where to find the links and how the import uses them.
 	- **media** - the URL of the release media `.7z` (the second file of the direct download). From 2027, leave it
 		empty when you give an update: the update holds the complete files.
 	- **update** - the URL of the newest update `.exe`. Leave it empty to import the release (RTM) files.
+	- **base** - for 2024 only, in place of **media**: the folder with the 2024 RTM files (`Source/Content/2024.0.0`,
+		or a folder from Git history after it is replaced). The 2024 release media is a format that the import cannot
+		read.
 	- **force** - replaces the folder of this version if it exists (ex. to replace files that came from a local
 		installation).
 3. The workflow imports the files, builds the packages to check them, and opens a pull request with the URLs and
@@ -90,13 +93,20 @@ From 2027, an update needs no release media:
 ./Scripts/Import-InventorApi.ps1 -Update '<update .exe URL or path>'
 ```
 
+For 2024, give the folder of the RTM files in place of the release media:
+
+```powershell
+./Scripts/Import-InventorApi.ps1 -Base 'Source/Content/2024.0.0' -Update '<2024 update .exe URL or path>'
+```
+
 The import:
 
 - Accepts a URL only on an `autodesk.com` host, with `https`. This also applies to each redirect. It checks the
 	URLs and the media type before a download.
 - From 2027, takes the complete files from the `.adix` package of the update (or of the release media).
 - Before 2027, applies the patches of the update to the release files, in their sequence. Each patch must target
-	the release version or the result of the patch before it.
+	the release version or the result of the patch before it. With `-Base`, a delta applies only to its exact RTM
+	file, so a wrong base file stops the import.
 - Accepts only `.dll` files with a valid Autodesk signature, and stops if a patched file kept an older version than
 	the iLogic files. Read [Runner process](Autodesk-Installers.md#runner-process).
 - Reads the version from the newest file version of the package DLLs (ex. `30.10.23300` is `2026.1.0`, and the
@@ -107,5 +117,6 @@ The import:
 
 For a release before 2025, `-Media` also accepts a `.zip` file of the installer media, without `-Update`.
 
-The files of 2020 to 2027 now in `Source/Content/` came from installer media and local installations, before this
-import existed.
+The import supports the releases that Autodesk supports: 2024 and later. The files of 2020 to 2023 in
+`Source/Content/` came from installer media and local installations, before this import existed, and stay as they
+are.

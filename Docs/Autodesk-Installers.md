@@ -56,8 +56,8 @@ Autodesk hosts. Check each link against Autodesk Account before you use it.
 | 2027 | [2027 Product Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2027-product-download-links/m-p/14055738) | The release media (`.exe` and `.7z`) |
 
 The threads have the release media only. None of them has an update link (`_Update.exe`), so get the update links
-from Autodesk Account. The media of 2024 and earlier is a self-extracting `.sfx.exe` in 3 parts. The import does
-not read that format yet, and it accepts only `https`.
+from Autodesk Account. The media of 2024 and earlier is a self-extracting `.sfx.exe` in 3 parts, which the import
+cannot read. Read [Release media of 2024](#release-media-of-2024).
 
 ### Do not use other hosts
 
@@ -124,6 +124,20 @@ x64\INV\PF\ADSK\INV\Bin\Public Assemblies\Autodesk.Inventor.Interop.dll / .xml
 The files are loose, so you can extract them with 7-Zip without Windows Installer. A 7z archive keeps its file list
 at the end. To list the archive without the full download, read the 32-byte start header, then the header block
 that it points to, with HTTP range requests.
+
+## Release media of 2024
+
+The 2024 media is 3 files, `Inventor_Pro_2024_English_Win_64bit_Dlm_00N_003.sfx.exe` (2.12, 2.12, and 1.00 GB), on
+`efulfillment.autodesk.com`. They download over `https` without a sign-in. Each part is a small signed Autodesk
+program (the extractor that unpacks the installer when you open it) with an overlay of compressed data. Each overlay
+starts with the same header: the bytes `1D 1D 1E 7C 2A 02`, then fields in hex text (the header length, the part
+number of 3), the file name, and a GUID. The format has no public documentation, and 7-Zip cannot read it.
+
+So the import does not use the 2024 media. The 2024 updates have the same `.msp` format as 2025 and 2026, and their
+deltas need only the RTM API files. `-Base` gives those files from a folder (`Source/Content/2024.0.0`, which came
+from a local installation of the 2024 release). Without `Inventor.msi`, the import matches each cabinet file to an
+API file by the name in its key (ex. `_Autodesk.iLogic.Types.dll_86A3B197_2864_308F_9970_7312AA1B2E26`). A `PA19`
+delta applies only to its exact base file, so each applied delta proves that its base file is the RTM file.
 
 ## Release media and updates from 2027 (.adix)
 
@@ -192,6 +206,7 @@ The transform summary (`INV64_TGTToINV64\[5]SummaryInformation`) names the targe
 | `Inventor.2026.1.msp` | 30.0.17500 (2026 RTM) | 30.10.23300 | 1 |
 | `Inventor.2025.3.msp` | 29.0.16200 (2025 RTM) | 29.30.35600 | 1 |
 | `Inventor.2025.3.2.msp` | 29.30.35600 (2025.3) | 29.30.35600 | Not set |
+| `Inventor.2024.5.msp` | 28.0.15300 (2024 RTM) | 28.50.50100 | Not checked |
 | `Inventor.2025.5.msp` | 29.0.16200 (2025 RTM) | 29.50.49800 | Not checked |
 | `Inventor.2026.4.msp` | 30.0.17500 (2026 RTM) | 30.40.43500 | Not checked |
 | `Inventor.2026.4.1.msp` | 30.40.43500 (2026.4) | 30.40.43500 | Not checked |
@@ -220,7 +235,8 @@ nothing.
 
 From 2027, the import downloads only the update `.exe`, checks its signature, and extracts the API files from
 `x64\InvCore\InvCore.adix`. With no update, it takes them from the `.adix` of the release media. Then it continues at
-step 5. The steps below are for 2025 and 2026.
+step 5. The steps below are for 2025 and 2026. For 2024, step 1 takes the RTM files from `-Base`, and step 4 matches
+the cabinet files by name (read [Release media of 2024](#release-media-of-2024)).
 
 1. **Get the RTM files of the year.** Download the release media `.7z`, and extract only `x64\INV\Inventor.msi` and
 	the API files from `x64\INV\PF\ADSK\INV\`. The archive is solid, so 7-Zip must read the block that holds the
@@ -303,6 +319,7 @@ Tested on 2026-12-01 on a local Windows computer, with the links of the examples
 
 | Sources | Result | Compared with `Source/Content/` |
 | --- | --- | --- |
+| `Source/Content/2024.0.0` as base + 2024.5 update | `2024.5.0`, 1 patch. 7 deltas applied, 1 complete file, 1 file unchanged. The interop is `28.3.0.0`. | Newer than `2024.0.0`, as expected. A 2023 file in the base stopped the import: no delta applied to it. |
 | 2025 media + 2025.5 update | `2025.5.0`, 1 patch, 386 seconds with both downloads | Newer than `2025.4.0`, as expected. The interop stays `29.3.0.0`. |
 | 2026 media + 2026.4.1 update | `2026.4.1`, 2 patches (2026.4, then 2026.4.1) | 8 of 9 files byte-identical to `2026.4.0`. Only `Autodesk.iLogic.Runtime.dll` differs, from the hotfix. |
 | 2027 media only | `2027.0.0` from the `.adix` of the media | - |
@@ -314,7 +331,6 @@ run stopped because the 2027 media has no `Inventor.msi`.
 
 Not checked yet:
 
-- An import from the 3-part `.sfx.exe` media of 2024 and earlier. The 2024.5 update link works.
 - A run of the Import workflow on a hosted Windows runner (disk space and download speed). The workflow prints the
 	free disk space.
 

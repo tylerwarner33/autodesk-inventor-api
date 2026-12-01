@@ -16,6 +16,10 @@ on:
         description: 'Update .exe URL. Empty imports the release (RTM) files of the media.'
         type: string
         required: false
+      base:
+        description: 'For 2024 only, in place of media: the folder with the RTM files (ex. Source/Content/2024.0.0)'
+        type: string
+        required: false
       force:
         description: 'Replace the folder of this version if it exists'
         type: boolean
@@ -36,6 +40,7 @@ jobs:
       # Environment variables, so the inputs are never part of the script text.
       MEDIA: ${{ inputs.media }}
       UPDATE: ${{ inputs.update }}
+      BASE: ${{ inputs.base }}
       FORCE: ${{ inputs.force }}
     steps:
       - name: Checkout Repository
@@ -58,6 +63,9 @@ jobs:
           }
           if ($env:UPDATE) {
               $arguments.Update = $env:UPDATE
+          }
+          if ($env:BASE) {
+              $arguments.Base = $env:BASE
           }
           if ($env:FORCE -eq 'true') {
               $arguments.Force = $true
@@ -122,7 +130,7 @@ jobs:
           $body = @"
           Imports the Inventor $env:VERSION API files. Publish them with the Release workflow after the merge.
 
-          - Release media: $($env:MEDIA ? $env:MEDIA : 'none (the update holds the complete files)')
+          - Release media: $($env:MEDIA ? $env:MEDIA : ($env:BASE ? "none (RTM files from $env:BASE)" : 'none (the update holds the complete files)'))
           - Update: $($env:UPDATE ? $env:UPDATE : 'none (release files)')
           - Patches applied: $($env:PATCHES ? $env:PATCHES : 'none')
           - Folders removed: $($env:REMOVED ? $env:REMOVED : 'none')

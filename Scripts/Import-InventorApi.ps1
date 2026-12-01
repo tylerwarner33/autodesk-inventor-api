@@ -32,7 +32,12 @@
 	necessary with an update of 2027 or later.
 
 .PARAMETER Update
-	An Inventor update .exe. A path or a URL. Before 2027, it needs the .7z release media.
+	An Inventor update .exe. A path or a URL. Before 2027, it needs the .7z release media, or -Base.
+
+.PARAMETER Base
+	A folder with the RTM files of the release, in place of -Media (ex. Source/Content/2024.0.0). Use it for 2024: its
+	release media is a self-extracting format that the script cannot read. A delta of the update applies only to its
+	exact RTM file, so a wrong base file stops the import.
 
 .PARAMETER Version
 	Replaces the version that the script reads from the files.
@@ -51,6 +56,9 @@
 	./Scripts/Import-InventorApi.ps1 -Update 'https://up1.autodesk.com/prd/2027/INVPROSA/…/Inventor_2027.2_Update.exe'
 
 .EXAMPLE
+	./Scripts/Import-InventorApi.ps1 -Base 'Source/Content/2024.0.0' -Update 'https://up1.autodesk.com/prd/2024/INVPROSA/…/Inventor_2024.5_Update.exe'
+
+.EXAMPLE
 	./Scripts/Import-InventorApi.ps1 -Media "$env:USERPROFILE\Downloads\Inventor_2021.zip"
 #>
 [CmdletBinding()]
@@ -58,6 +66,8 @@ param(
 	[string] $Media,
 
 	[string] $Update,
+
+	[string] $Base,
 
 	[ValidatePattern('^\d{4}\.\d+\.\d+$')]
 	[string] $Version,
@@ -425,19 +435,44 @@ function Expand-Media([string] $MediaPath, [string] $OutputFolder, [string] $Wor
 	}
 }
 
+# Replaces a file with the result of the patch. The candidates are the cabinet files for it: a delta (PA19) applies only
+# to its exact base file, so the first delta that applies is the correct one. With no delta, one complete file must
+# be there.
+function Update-PatchedFile([string[]] $CandidateFiles, [string] $TargetFile, [string] $FilePath, [string] $PatchName) {
+	if ($CandidateFiles.Count -eq 0) {
+		# The patch does not change this file.
+		return
+	}
+
+	$deltaFiles = @($CandidateFiles | Where-Object { Test-PatchDelta $_ })
+	$newTargetFile = "$TargetFile.new"
+	$win32Error = 0
+	foreach ($deltaFile in $deltaFiles) {
+		if ([InventorApi.MsPatch]::ApplyPatchToFileW($deltaFile, $TargetFile, $newTargetFile, 0)) {
+			Move-Item -LiteralPath $newTargetFile -Destination $TargetFile -Force
+			return
+		}
+		$win32Error = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
+	}
+	if ($deltaFiles.Count -gt 0) {
+		throw "No delta of $PatchName applies to '$FilePath' (Win32 error $win32Error). The base file is not the file that the patch targets."
+	}
+
+	$completeFiles = @($CandidateFiles | Where-Object { -not (Test-PatchDelta $_) })
+	if ($completeFiles.Count -gt 1) {
+		throw "$PatchName holds more than one complete '$(Split-Path -Leaf $FilePath)', and no delta for it."
+	}
+	Copy-Item -LiteralPath $completeFiles[0] -Destination $TargetFile -Force
+}
+
 # Applies the patches of an update .exe to the RTM files in <MediaTree>\x64\INV\PF\ADSK\INV\...
+# With Inventor.msi (the release media of 2025 and 2026), its tables map the cabinet keys to folders. Without it (the
+# RTM files of -Base, for 2024), the keys are matched by file name (ex. _Autodesk.iLogic.Types.dll_<GUID>).
 function Install-UpdatePatch([string] $UpdatePath, [string] $MediaTree, [string] $WorkPath) {
 	Assert-AutodeskSignature $UpdatePath
 
 	$msiPath = Join-Path $MediaTree $mediaRoot 'Inventor.msi'
-	if (-not (Test-Path -LiteralPath $msiPath)) {
-		throw "The release media does not contain $mediaRoot\Inventor.msi."
-	}
-
-	$productProperties = @{}
-	foreach ($propertyRow in Get-MsiRows $msiPath "SELECT ``Property``,``Value`` FROM ``Property`` WHERE ``Property``='ProductCode' OR ``Property``='ProductVersion'") {
-		$productProperties[$propertyRow[0]] = $propertyRow[1]
-	}
+	$hasMsi = Test-Path -LiteralPath $msiPath
 
 	$patchNames = @(Get-ArchiveEntry $UpdatePath | Where-Object { $_ -match '^x64\\INV\\Inventor\.[\d.]+\.msp$' })
 	if ($patchNames.Count -eq 0) {
@@ -447,27 +482,40 @@ function Install-UpdatePatch([string] $UpdatePath, [string] $MediaTree, [string]
 	$patchFolder = Join-Path $WorkPath 'patches'
 	$null = Invoke-SevenZip (@('e', $UpdatePath, "-o$patchFolder", '-y') + $patchNames)
 
-	$patches = foreach ($patchName in $patchNames) {
-		$patchInfo = Get-PatchInfo (Join-Path $patchFolder (Split-Path -Leaf $patchName))
-		if ($patchInfo.ProductCode -ne $productProperties.ProductCode) {
-			throw "$($patchInfo.Name) is for product $($patchInfo.ProductCode), not $($productProperties.ProductCode) of the release media."
-		}
-		$patchInfo
+	$patches = @(foreach ($patchName in $patchNames) {
+			Get-PatchInfo (Join-Path $patchFolder (Split-Path -Leaf $patchName))
+		})
+	$productCodes = @($patches.ProductCode | Sort-Object -Unique)
+	if ($productCodes.Count -ne 1) {
+		throw "The patches of $(Split-Path -Leaf $UpdatePath) are for more than one product: $($productCodes -join ', ')."
 	}
 
-	$fileKeys = Get-FileKeys $msiPath
-
-	# A wanted file without a key would keep its RTM bytes and get the version of the update.
-	$filesWithoutKey = @($wantedFiles | ForEach-Object { "$installRoot\$($_.Folder)\$($_.Name)" } | Where-Object {
-			(Test-Path -LiteralPath (Join-Path $MediaTree $mediaRoot $_)) -and -not $fileKeys.ContainsKey($_)
+	$wantedPaths = @($wantedFiles | ForEach-Object { "$installRoot\$($_.Folder)\$($_.Name)" } | Where-Object {
+			Test-Path -LiteralPath (Join-Path $MediaTree $mediaRoot $_)
 		})
-	if ($filesWithoutKey.Count -gt 0) {
-		throw "Inventor.msi has no File key for $($filesWithoutKey -join ', ')."
+
+	$fileKeys = $null
+	if ($hasMsi) {
+		$productProperties = @{}
+		foreach ($propertyRow in Get-MsiRows $msiPath "SELECT ``Property``,``Value`` FROM ``Property`` WHERE ``Property``='ProductCode' OR ``Property``='ProductVersion'") {
+			$productProperties[$propertyRow[0]] = $propertyRow[1]
+		}
+		if ($productCodes[0] -ne $productProperties.ProductCode) {
+			throw "The patches are for product $($productCodes[0]), not $($productProperties.ProductCode) of the release media."
+		}
+
+		$fileKeys = Get-FileKeys $msiPath
+
+		# A wanted file without a key would keep its RTM bytes and get the version of the update.
+		$filesWithoutKey = @($wantedPaths | Where-Object { -not $fileKeys.ContainsKey($_) })
+		if ($filesWithoutKey.Count -gt 0) {
+			throw "Inventor.msi has no File key for $($filesWithoutKey -join ', ')."
+		}
 	}
 
 	# The versions before the patches. A DLL with the iLogic version in the release media must have it after the
 	# patches too. The interop of 2025 and older has its own version, so the check does not include it.
-	$dllPaths = @($fileKeys.Keys | Where-Object { $_ -like '*.dll' })
+	$dllPaths = @($wantedPaths | Where-Object { $_ -like '*.dll' })
 	$iLogicInterfacesPath = @($dllPaths | Where-Object { (Split-Path -Leaf $_) -eq 'Autodesk.iLogic.Interfaces.dll' })
 	if ($iLogicInterfacesPath.Count -ne 1) {
 		throw 'The release media does not contain Autodesk.iLogic.Interfaces.dll.'
@@ -478,7 +526,10 @@ function Install-UpdatePatch([string] $UpdatePath, [string] $MediaTree, [string]
 		$releaseMediaVersions[$dllPath] = Get-FileVersion (Join-Path $MediaTree $mediaRoot $dllPath)
 	}
 
-	$currentVersion = [version] $productProperties.ProductVersion
+	# Without Inventor.msi, the RTM version is the version of Autodesk.iLogic.Interfaces.dll in -Base. The first patch
+	# must target it.
+	$currentVersion = $hasMsi ? [version] $productProperties.ProductVersion : $releaseMediaVersions[$iLogicInterfacesPath]
+	$wantedNames = @($wantedPaths | ForEach-Object { Split-Path -Leaf $_ })
 	$appliedPatches = @()
 
 	foreach ($patch in $patches | Sort-Object Sequence) {
@@ -492,30 +543,27 @@ function Install-UpdatePatch([string] $UpdatePath, [string] $MediaTree, [string]
 		$cabinets = @(Get-ArchiveEntry $patch.Path | Where-Object { $_ -match '^PCW_CAB_[^\\]+$' })
 		foreach ($cabinet in $cabinets) {
 			$null = Invoke-SevenZip @('e', $patch.Path, "-o$cabinetFolder", '-y', $cabinet)
-			$null = Invoke-SevenZip (@('e', (Join-Path $cabinetFolder $cabinet), "-o$cabinetFolder", '-y') + @($fileKeys.Values))
+			$cabinetPath = Join-Path $cabinetFolder $cabinet
+			$entryNames = $hasMsi ? @($fileKeys.Values) : @(Get-ArchiveEntry $cabinetPath | Where-Object {
+					$_ -match '^_(.+)_[0-9A-F]{8}(_[0-9A-F]{4}){3}_[0-9A-F]{12}$' -and $Matches[1] -in $wantedNames
+				})
+			if ($entryNames.Count -gt 0) {
+				$null = Invoke-SevenZip (@('e', $cabinetPath, "-o$cabinetFolder", '-y') + $entryNames)
+			}
 		}
 
-		foreach ($filePath in $fileKeys.Keys) {
-			$patchFile = Join-Path $cabinetFolder $fileKeys[$filePath]
-			if (-not (Test-Path -LiteralPath $patchFile)) {
-				# The patch does not change this file.
-				continue
-			}
-
-			$targetFile = Join-Path $MediaTree $mediaRoot $filePath
-
-			if (Test-PatchDelta $patchFile) {
-				$newTargetFile = "$targetFile.new"
-				if (-not [InventorApi.MsPatch]::ApplyPatchToFileW($patchFile, $targetFile, $newTargetFile, 0)) {
-					$win32Error = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
-					throw "The delta of $($patch.Name) does not apply to '$filePath' (Win32 error $win32Error)."
-				}
-				Move-Item -LiteralPath $newTargetFile -Destination $targetFile -Force
+		foreach ($filePath in $wantedPaths) {
+			if ($hasMsi) {
+				$candidateFiles = @(Join-Path $cabinetFolder $fileKeys[$filePath] | Where-Object { Test-Path -LiteralPath $_ })
 			}
 			else {
-				# A complete file.
-				Copy-Item -LiteralPath $patchFile -Destination $targetFile -Force
+				$keyPattern = '^_' + [regex]::Escape((Split-Path -Leaf $filePath)) + '_[0-9A-F]{8}(_[0-9A-F]{4}){3}_[0-9A-F]{12}$'
+				$candidateFiles = @(Get-ChildItem -LiteralPath $cabinetFolder -File -ErrorAction SilentlyContinue |
+						Where-Object Name -Match $keyPattern |
+						ForEach-Object FullName)
 			}
+
+			Update-PatchedFile $candidateFiles (Join-Path $MediaTree $mediaRoot $filePath) $filePath $patch.Name
 		}
 
 		# An update (a new minor version) changes the iLogic files. If the file did not change, the patch can have it
@@ -575,6 +623,12 @@ function Get-PackageVersion([string] $StagingFolder) {
 if (-not $Media -and -not $Update) {
 	throw 'Give -Media, -Update, or both.'
 }
+if ($Base -and ($Media -or -not $Update)) {
+	throw 'Give -Base with -Update, and without -Media.'
+}
+if ($Base -and -not (Test-Path -LiteralPath $Base -PathType Container)) {
+	throw "The base folder '$Base' does not exist."
+}
 if ($Media) {
 	$mediaExtension = [System.IO.Path]::GetExtension((Test-Url $Media) ? ([uri] $Media).AbsolutePath : $Media)
 	if ($mediaExtension -notin '.7z', '.zip') {
@@ -607,12 +661,25 @@ try {
 		$appliedPatches = @("$(Split-Path -Leaf $updatePath) (complete files)")
 	}
 	else {
-		if (-not $Media) {
-			throw "$(Split-Path -Leaf $updatePath) holds Windows Installer patches, which need the release media (-Media)."
+		if ($Base) {
+			# Put the RTM files where the files of a release media go. The names come from Packages.json.
+			foreach ($wantedFile in $wantedFiles) {
+				$baseFile = Join-Path $Base $wantedFile.Name
+				if (Test-Path -LiteralPath $baseFile) {
+					$targetPath = Join-Path $mediaTree $mediaRoot $installRoot $wantedFile.Folder $wantedFile.Name
+					$null = New-Item -ItemType Directory -Force (Split-Path $targetPath)
+					Copy-Item -LiteralPath $baseFile -Destination $targetPath
+				}
+			}
+		}
+		elseif (-not $Media) {
+			throw "$(Split-Path -Leaf $updatePath) holds Windows Installer patches, which need the release media (-Media) or the RTM files (-Base)."
+		}
+		else {
+			$mediaPath = Get-SourceFile $Media $workPath
+			Expand-Media $mediaPath $mediaTree $workPath
 		}
 
-		$mediaPath = Get-SourceFile $Media $workPath
-		Expand-Media $mediaPath $mediaTree $workPath
 		if ($updatePath) {
 			$appliedPatches = Install-UpdatePatch $updatePath $mediaTree $workPath
 		}
