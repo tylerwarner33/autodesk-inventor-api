@@ -44,10 +44,10 @@ jobs:
         shell: pwsh
         run: |
           if ($env:VERSION -eq 'all') {
-              ./Tools/Build-Packages.ps1 -Suffix $env:SUFFIX
+              ./Scripts/Build-Packages.ps1 -Suffix $env:SUFFIX
           }
           else {
-              ./Tools/Build-Packages.ps1 -Version $env:VERSION -Suffix $env:SUFFIX
+              ./Scripts/Build-Packages.ps1 -Version $env:VERSION -Suffix $env:SUFFIX
           }
 
       # The temporary API key is short lived, so this step comes after the build.

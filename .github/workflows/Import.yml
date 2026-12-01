@@ -9,11 +9,11 @@ on:
   workflow_dispatch:
     inputs:
       media:
-        description: 'Release media URL (the .7z of the direct download, 2025 and later)'
+        description: 'Release media URL (the .7z of the direct download). Not necessary with an update of 2027 or later.'
         type: string
-        required: true
+        required: false
       update:
-        description: 'Update .exe URL. Empty imports the release (RTM) files.'
+        description: 'Update .exe URL. Empty imports the release (RTM) files of the media.'
         type: string
         required: false
       force:
@@ -50,9 +50,12 @@ jobs:
         id: import
         shell: pwsh
         run: |
-          Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{ n = 'Free (GB)'; e = { [math]::Round($_.Free / 1GB, 1) } }
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{ Name = 'Free (GB)'; Expression = { [math]::Round($_.Free / 1GB, 1) } }
 
-          $arguments = @{ Media = $env:MEDIA; WorkFolder = $env:RUNNER_TEMP }
+          $arguments = @{ WorkFolder = $env:RUNNER_TEMP }
+          if ($env:MEDIA) {
+              $arguments.Media = $env:MEDIA
+          }
           if ($env:UPDATE) {
               $arguments.Update = $env:UPDATE
           }
@@ -60,7 +63,7 @@ jobs:
               $arguments.Force = $true
           }
 
-          $result = ./Tools/Import-InventorApi.ps1 @arguments
+          $result = ./Scripts/Import-InventorApi.ps1 @arguments
           $result | Format-List
 
           "version=$($result.Version)" >> $env:GITHUB_OUTPUT
@@ -71,7 +74,7 @@ jobs:
         shell: pwsh
         env:
           VERSION: ${{ steps.import.outputs.version }}
-        run: ./Tools/Build-Packages.ps1 -Version $env:VERSION
+        run: ./Scripts/Build-Packages.ps1 -Version $env:VERSION
 
       - name: Open Pull Request
         shell: pwsh
@@ -119,7 +122,7 @@ jobs:
           $body = @"
           Imports the Inventor $env:VERSION API files. Publish them with the Release workflow after the merge.
 
-          - Release media: $env:MEDIA
+          - Release media: $($env:MEDIA ? $env:MEDIA : 'none (the update holds the complete files)')
           - Update: $($env:UPDATE ? $env:UPDATE : 'none (release files)')
           - Patches applied: $($env:PATCHES ? $env:PATCHES : 'none')
           - Folders removed: $($env:REMOVED ? $env:REMOVED : 'none')

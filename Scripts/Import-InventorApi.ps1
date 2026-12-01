@@ -5,20 +5,22 @@
 	Copies the Inventor API files into Source/Content/<version>/ from Autodesk installer files.
 
 .DESCRIPTION
-	Reads the release media of an Inventor release, and optionally an Inventor update. Installs nothing and runs
-	no Autodesk program. Extracts only the files that Packages.json names. The files stay byte for byte as Autodesk
+	Reads the release media of an Inventor release, an Inventor update, or both. Installs nothing and runs no
+	Autodesk program. Extracts only the files that Packages.json names. The files stay byte for byte as Autodesk
 	supplies them.
 
 	- The release media gives the release (RTM) files. For 2025 and later it is the .7z archive of the direct
 	  download. For older releases it is a .zip file of the installer media.
-	- An update .exe holds Windows Installer patches (.msp). Most API files in a patch are binary deltas (PA19).
-	  The script applies them to the RTM files with ApplyPatchToFileW, in the sequence of the patches. A patch must
-	  target the RTM version or the result of the patch before it.
+	- From 2027, the release media and each update hold the complete files in .adix packages (ZIP files). An update
+	  then needs no release media.
+	- Before 2027, an update .exe holds Windows Installer patches (.msp). Most API files in a patch are binary
+	  deltas (PA19). The script applies them to the RTM files of the release media with ApplyPatchToFileW, in the
+	  sequence of the patches. A patch must target the RTM version or the result of the patch before it.
 
 	A source can be a file or an https URL on an autodesk.com host. Read Docs/Autodesk-Installers.md for the links.
 
 	Each .dll must have a valid Autodesk signature. The package version is <product year>.<update>.<patch>. It
-	comes from the file version of Autodesk.iLogic.Interfaces.dll.
+	comes from the newest file version of the package DLLs.
 
 	Source/Content/ keeps one folder for each release: the newest update. The import removes an older folder of the
 	same release, and stops if a newer folder exists.
@@ -26,10 +28,11 @@
 	Needs Windows (Windows Installer and mspatcha.dll) and 7-Zip (7z.exe in PATH or in Program Files).
 
 .PARAMETER Media
-	The release media: a .7z archive (2025 and later) or a .zip file (older releases). A path or a URL.
+	The release media: a .7z archive (2025 and later) or a .zip file (older releases). A path or a URL. Not
+	necessary with an update of 2027 or later.
 
 .PARAMETER Update
-	An Inventor update .exe. A path or a URL. Needs a .7z release media.
+	An Inventor update .exe. A path or a URL. Before 2027, it needs the .7z release media.
 
 .PARAMETER Version
 	Replaces the version that the script reads from the files.
@@ -42,14 +45,16 @@
 	Replaces a Source/Content/<version>/ folder that exists.
 
 .EXAMPLE
-	./Tools/Import-InventorApi.ps1 -Media 'https://efulfillment.autodesk.com/…/Inventor_Professional_2026_English_Win_64bit_db_002_002.7z' -Update 'https://up1.autodesk.com/prd/2026/INVPROSA/…/Inventor_2026.1_Update.exe'
+	./Scripts/Import-InventorApi.ps1 -Media 'https://efulfillment.autodesk.com/…/Inventor_Professional_2026_English_Win_64bit_db_002_002.7z' -Update 'https://up1.autodesk.com/prd/2026/INVPROSA/…/Inventor_2026.1_Update.exe'
 
 .EXAMPLE
-	./Tools/Import-InventorApi.ps1 -Media "$env:USERPROFILE\Downloads\Inventor_2021.zip"
+	./Scripts/Import-InventorApi.ps1 -Update 'https://up1.autodesk.com/prd/2027/INVPROSA/…/Inventor_2027.2_Update.exe'
+
+.EXAMPLE
+	./Scripts/Import-InventorApi.ps1 -Media "$env:USERPROFILE\Downloads\Inventor_2021.zip"
 #>
 [CmdletBinding()]
 param(
-	[Parameter(Mandatory)]
 	[string] $Media,
 
 	[string] $Update,
@@ -75,9 +80,11 @@ $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $manifest = Get-Content -LiteralPath (Join-Path $repositoryRoot 'Packages.json') -Raw | ConvertFrom-Json
 $contentFolder = Join-Path $repositoryRoot 'Source' 'Content'
 
-# The release media holds the installed tree of Inventor under this path.
+# Before 2027, the release media holds the installed tree of Inventor under this path. The import puts the files of
+# an .adix package (2027 and later) in the same place.
 $mediaRoot = 'x64\INV'
 $installRoot = 'PF\ADSK\INV'
+$adixPackage = 'x64\InvCore\InvCore.adix'
 
 # The files to look for: each DLL, and the XML documentation beside it when there is one.
 $wantedFiles = foreach ($package in $manifest.packages) {
@@ -331,9 +338,56 @@ function Get-FileKeys([string] $MsiPath) {
 	return $wantedFileKeys
 }
 
-# Extracts the wanted files of the release media to <OutputFolder>\x64\INV\PF\ADSK\INV\..., and Inventor.msi from a .7z.
-function Expand-Media([string] $MediaPath, [string] $OutputFolder) {
+function Test-AdixArchive([string] $ArchivePath) {
+	@(Get-ArchiveEntry $ArchivePath) -contains $adixPackage
+}
+
+# From 2027, Inventor comes in .adix packages: ZIP files with the complete files under
+# VFS\ProgramFilesX64\Autodesk\Inventor <year>\. Extracts the wanted files of InvCore.adix to
+# <OutputFolder>\x64\INV\PF\ADSK\INV\..., the same place as the files of a release media before 2027.
+function Expand-AdixPackage([string] $ArchivePath, [string] $OutputFolder, [string] $WorkPath) {
+	$packageFolder = Join-Path $WorkPath 'adix'
+	$null = Invoke-SevenZip @('e', $ArchivePath, "-o$packageFolder", '-y', $adixPackage)
+	$packagePath = Join-Path $packageFolder (Split-Path -Leaf $adixPackage)
+
+	$zipArchive = [System.IO.Compression.ZipFile]::OpenRead($packagePath)
+	try {
+		# The entry names are URL encoded (ex. %20 for a space).
+		$entriesByPath = @{}
+		foreach ($zipEntry in $zipArchive.Entries) {
+			$decodedPath = [uri]::UnescapeDataString($zipEntry.FullName).Replace('/', '\')
+			if ($decodedPath -match '^VFS\\ProgramFilesX64\\Autodesk\\Inventor \d{4}\\(.+)$') {
+				if ($entriesByPath.ContainsKey($Matches[1])) {
+					throw "$(Split-Path -Leaf $adixPackage) holds more than one '$($Matches[1])'."
+				}
+				$entriesByPath[$Matches[1]] = $zipEntry
+			}
+		}
+
+		foreach ($wantedFile in $wantedFiles) {
+			$matchingEntry = $entriesByPath["$($wantedFile.Folder)\$($wantedFile.Name)"]
+			if ($matchingEntry) {
+				# The destination name comes from Packages.json, never from the zip entry.
+				$targetPath = Join-Path $OutputFolder $mediaRoot $installRoot $wantedFile.Folder $wantedFile.Name
+				$null = New-Item -ItemType Directory -Force (Split-Path $targetPath)
+				[System.IO.Compression.ZipFileExtensions]::ExtractToFile($matchingEntry, $targetPath)
+			}
+		}
+	}
+	finally {
+		$zipArchive.Dispose()
+	}
+}
+
+# Extracts the wanted files of the release media to <OutputFolder>\x64\INV\PF\ADSK\INV\..., and Inventor.msi from a .7z
+# before 2027.
+function Expand-Media([string] $MediaPath, [string] $OutputFolder, [string] $WorkPath) {
 	$extension = [System.IO.Path]::GetExtension($MediaPath)
+
+	if ($extension -eq '.7z' -and (Test-AdixArchive $MediaPath)) {
+		Expand-AdixPackage $MediaPath $OutputFolder $WorkPath
+		return
+	}
 
 	if ($extension -eq '.7z') {
 		$archiveEntries = @("$mediaRoot\Inventor.msi") + @($wantedFiles | ForEach-Object { "$mediaRoot\$installRoot\$($_.Folder)\$($_.Name)" })
@@ -376,6 +430,10 @@ function Install-UpdatePatch([string] $UpdatePath, [string] $MediaTree, [string]
 	Assert-AutodeskSignature $UpdatePath
 
 	$msiPath = Join-Path $MediaTree $mediaRoot 'Inventor.msi'
+	if (-not (Test-Path -LiteralPath $msiPath)) {
+		throw "The release media does not contain $mediaRoot\Inventor.msi."
+	}
+
 	$productProperties = @{}
 	foreach ($propertyRow in Get-MsiRows $msiPath "SELECT ``Property``,``Value`` FROM ``Property`` WHERE ``Property``='ProductCode' OR ``Property``='ProductVersion'") {
 		$productProperties[$propertyRow[0]] = $propertyRow[1]
@@ -475,11 +533,13 @@ function Install-UpdatePatch([string] $UpdatePath, [string] $MediaTree, [string]
 		$appliedPatches += $patch.Name
 	}
 
+	# A hotfix (a double-dot update) can make some DLLs newer than Autodesk.iLogic.Interfaces.dll (ex. 2026.4.1 gives
+	# Autodesk.iLogic.Runtime.dll 30.40.43501.3). A DLL that stayed older did not get its update.
 	$iLogicInterfacesVersion = Get-FileVersion (Join-Path $MediaTree $mediaRoot $iLogicInterfacesPath)
 	foreach ($dllPath in $dllPaths | Where-Object { $releaseMediaVersions[$_] -eq $releaseMediaVersions[$iLogicInterfacesPath] }) {
 		$patchedDllVersion = Get-FileVersion (Join-Path $MediaTree $mediaRoot $dllPath)
-		if ($patchedDllVersion -ne $iLogicInterfacesVersion) {
-			throw "'$dllPath' is $patchedDllVersion, but Autodesk.iLogic.Interfaces.dll is $iLogicInterfacesVersion. In the release media, both were $($releaseMediaVersions[$iLogicInterfacesPath])."
+		if ($patchedDllVersion -lt $iLogicInterfacesVersion) {
+			throw "'$dllPath' is $patchedDllVersion, older than Autodesk.iLogic.Interfaces.dll $iLogicInterfacesVersion. In the release media, both were $($releaseMediaVersions[$iLogicInterfacesPath])."
 		}
 	}
 
@@ -494,22 +554,35 @@ function Get-PackageVersion([string] $StagingFolder) {
 		throw "The interop ($($interopVersionInfo.FileVersion)) and iLogic ($($iLogicVersionInfo.FileVersion)) are from different releases."
 	}
 
+	# A hotfix can change only some DLLs, so the newest DLL of the release gives the version (ex. 30.40.43501 is
+	# 2026.4.1). The interop of 2025 and earlier has a lower version of its own (ex. 29.3.0.0), so it never decides.
+	$newestVersion = Get-ChildItem -LiteralPath $StagingFolder -Filter '*.dll' |
+		ForEach-Object { Get-FileVersion $_.FullName } |
+		Where-Object Major -eq $iLogicVersionInfo.FileMajorPart |
+		Sort-Object -Descending |
+		Select-Object -First 1
+
 	# Software version 24 is Inventor 2020. A minor of 40 is update 4, and an older minor of 1 is update 1.
-	$year = $iLogicVersionInfo.FileMajorPart + 1996
-	$minorVersion = $iLogicVersionInfo.FileMinorPart
+	$year = $newestVersion.Major + 1996
+	$minorVersion = $newestVersion.Minor
 	$update = $minorVersion -ge 10 ? [int][math]::Floor($minorVersion / 10) : $minorVersion
-	$patch = $iLogicVersionInfo.FileBuildPart % 100
+	$patch = $newestVersion.Build % 100
 
 	return "$year.$update.$patch"
 }
 
 # Check the arguments before a download of several GB.
-$mediaExtension = [System.IO.Path]::GetExtension((Test-Url $Media) ? ([uri] $Media).AbsolutePath : $Media)
-if ($mediaExtension -notin '.7z', '.zip') {
-	throw "'$Media' is not a .7z or .zip release media."
+if (-not $Media -and -not $Update) {
+	throw 'Give -Media, -Update, or both.'
 }
-if ($Update -and $mediaExtension -ne '.7z') {
-	throw 'An update needs a .7z release media, which holds Inventor.msi.'
+if ($Media) {
+	$mediaExtension = [System.IO.Path]::GetExtension((Test-Url $Media) ? ([uri] $Media).AbsolutePath : $Media)
+	if ($mediaExtension -notin '.7z', '.zip') {
+		throw "'$Media' is not a .7z or .zip release media."
+	}
+	if ($Update -and $mediaExtension -ne '.7z') {
+		throw 'An update needs a .7z release media, which holds Inventor.msi.'
+	}
 }
 foreach ($sourceValue in @($Media, $Update) | Where-Object { $_ -and (Test-Url $_) }) {
 	Assert-AutodeskUri ([uri] $sourceValue)
@@ -523,14 +596,26 @@ $workPath = Join-Path $WorkFolder "inventor-api-$([guid]::NewGuid().ToString('N'
 $null = New-Item -ItemType Directory -Path $workPath
 
 try {
-	$mediaPath = Get-SourceFile $Media $workPath
 	$mediaTree = Join-Path $workPath 'media'
-	Expand-Media $mediaPath $mediaTree
-
 	$appliedPatches = @()
-	if ($Update) {
-		$updatePath = Get-SourceFile $Update $workPath
-		$appliedPatches = Install-UpdatePatch $updatePath $mediaTree $workPath
+	$updatePath = $Update ? (Get-SourceFile $Update $workPath) : $null
+
+	if ($updatePath -and (Test-AdixArchive $updatePath)) {
+		# From 2027, an update holds the complete files, so the release media is not necessary.
+		Assert-AutodeskSignature $updatePath
+		Expand-AdixPackage $updatePath $mediaTree $workPath
+		$appliedPatches = @("$(Split-Path -Leaf $updatePath) (complete files)")
+	}
+	else {
+		if (-not $Media) {
+			throw "$(Split-Path -Leaf $updatePath) holds Windows Installer patches, which need the release media (-Media)."
+		}
+
+		$mediaPath = Get-SourceFile $Media $workPath
+		Expand-Media $mediaPath $mediaTree $workPath
+		if ($updatePath) {
+			$appliedPatches = Install-UpdatePatch $updatePath $mediaTree $workPath
+		}
 	}
 
 	$stagingFolder = Join-Path $workPath 'staging'

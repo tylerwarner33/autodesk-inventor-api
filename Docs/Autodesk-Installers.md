@@ -12,11 +12,12 @@ files on a runner from the public Autodesk download links that this page describ
 | Item | Result |
 | --- | --- |
 | Download host | Public Autodesk CDN links. They need no sign-in, no cookie, and no APS token. |
-| Release (RTM) media, 2025 and later | An extractor `.exe` and a `.7z` archive. The archive holds an administrative image with the files loose, including the API assemblies. |
-| Update | An ODIS `.exe` with a `.7z` archive inside. The archive holds Windows Installer patches (`.msp`). |
-| API files in an update | Most are binary deltas (`PA19`). They need the RTM files as a base. |
+| Release (RTM) media, 2025 and 2026 | An extractor `.exe` and a `.7z` archive. The archive holds an administrative image with the files loose, including the API assemblies. |
+| Update, 2025 and 2026 | An ODIS `.exe` with a `.7z` archive inside. The archive holds Windows Installer patches (`.msp`). |
+| API files in an update, 2025 and 2026 | Most are binary deltas (`PA19`). They need the RTM files as a base. |
 | Single-dot update (ex. 2026.1) | A delta from RTM. It is cumulative. |
-| Double-dot update (ex. 2025.3.2) | A delta from the single-dot update before it. The package also holds that single-dot patch. 2025.3.2 changes no API file. |
+| Double-dot update (ex. 2026.4.1) | A delta from the single-dot update before it. The package also holds that single-dot patch. It can change some API files (2026.4.1 changes `Autodesk.iLogic.Runtime.dll`), or none (2025.3.2). |
+| 2027 and later | The release media and each update hold `.adix` packages: ZIP files with complete files, as Revit has. No MSI, no deltas. An update needs no release media. |
 | Signatures | The `.exe` files have a valid Autodesk Authenticode signature. Check each API file again after you rebuild it. |
 
 ## Find a download link
@@ -87,6 +88,13 @@ These links worked without a sign-in on 2026-12-01.
 | [Inventor_Professional_2027_English_Win_64bit_db_002_002.7z](https://efulfillment.autodesk.com/NetSWDLD/ODIS/prd/2027/INVPROSA/447AF3F0-5A11-3D54-B8C1-9D1C88C26148/SFX/Inventor_Professional_2027_English_Win_64bit_db_002_002.7z) | 6,158,455,679 | 2026-02-17 | Autodesk Community |
 | [Inventor_2026.1_Update.exe](https://up1.autodesk.com/prd/2026/INVPROSA/3FCBA473-C406-323B-90D9-C5444B41F43B/Inventor_2026.1_Update.exe) | 535,269,656 | 2025-07-09 | Third-party listing |
 | [Inventor_2025.3.2_Update.exe](https://up1.autodesk.com/prd/2025/INVPROSA/A03D2238-1632-3C5D-A8D8-9DDA4D4A06D9/Inventor_2025.3.2_Update.exe) | 690,251,656 | 2025-09-02 | Third-party listing |
+| [Inventor_2024.5_Update.exe](https://up1.autodesk.com/prd/2024/INVPROSA/62F21E96-5F34-3363-AFBB-C8D714FF1502/Inventor_2024.5_Update.exe) | 661,597,368 | 2026-11-16 | Autodesk Account |
+| [Inventor_2025.5_Update.exe](https://up1.autodesk.com/prd/2025/INVPROSA/932C2E76-C7AB-3E34-96E7-7409FF37676B/Inventor_2025.5_Update.exe) | 1,654,106,032 | 2026-09-14 | Autodesk Account |
+| [Inventor_2026.4.1_Update.exe](https://up1.autodesk.com/prd/2026/INVPROSA/C0004715-00D4-3AAF-80E1-4B4CF54CB982/Inventor_2026.4.1_Update.exe) | 1,336,325,800 | 2026-11-12 | Autodesk Account |
+| [Inventor_2027.2_Update.exe](https://up1.autodesk.com/prd/2027/INVPROSA/7EBFD2FC-2F3B-3BE6-904C-878C6A4F97D7/Inventor_2027.2_Update.exe) | 3,575,274,936 | 2026-11-02 | Autodesk Account |
+
+A link that you copy from Autodesk Account has a `?session_id=…` query. Remove it: the link works without it, and
+the value belongs to your download session.
 
 Not checked: `https://up1.autodesk.com/prd/2026/INVPROSA/91EED493-476D-36BF-8069-5D1983DCA3AF/Inventor_2026.0.1_Update.exe`
 and `https://up1.autodesk.com/2024/INVPROSA/8F4946FF-8F12-3982-AF77-0854E2AC7D94/Inventor_2024.2_Update.exe`.
@@ -116,6 +124,32 @@ x64\INV\PF\ADSK\INV\Bin\Public Assemblies\Autodesk.Inventor.Interop.dll / .xml
 The files are loose, so you can extract them with 7-Zip without Windows Installer. A 7z archive keeps its file list
 at the end. To list the archive without the full download, read the 32-byte start header, then the header block
 that it points to, with HTTP range requests.
+
+## Release media and updates from 2027 (.adix)
+
+From 2027, Inventor uses the package format that Revit already has. The 2027 `.7z` (6.16 GB, 425 files) has no
+`Inventor.msi` and no loose Inventor files. `manifest\app.inventor.xml` names the packages, and each package folder
+has a `pkg.<name>.xml` and an `.adix` file:
+
+```
+x64\InvCore\InvCore.adix      836 MB  ZIP, holds the API files
+x64\InvCore\pkg.invcore.xml           BuildNumber 31.0.19200.0 (2027 RTM)
+x64\InvAnark\InvAnark.adix    613 MB
+x64\InvPro\InvPro.adix         26 MB
+```
+
+An `.adix` is a ZIP with complete files. Its paths are URL encoded (`%20` for a space), under the install folder:
+
+```
+VFS\ProgramFilesX64\Autodesk\Inventor%202027\Bin\Autodesk.iLogic.Interfaces.dll
+VFS\ProgramFilesX64\Autodesk\Inventor%202027\Bin\Public%20Assemblies\Autodesk.Inventor.Interop.dll
+```
+
+`pkg.invcore.xml` maps `[{ProgramFilesX64}]\Autodesk\Inventor 2027\` to the install folder, so the folders after it
+are the folders of `Packages.json`.
+
+The 2027.2 update `.exe` (3.58 GB, valid Autodesk signature) has the same layout, with a complete `InvCore.adix`
+(BuildNumber `31.20.33400.0`). So an update import needs only the update: the release media is not necessary.
 
 ## Updates
 
@@ -158,13 +192,17 @@ The transform summary (`INV64_TGTToINV64\[5]SummaryInformation`) names the targe
 | `Inventor.2026.1.msp` | 30.0.17500 (2026 RTM) | 30.10.23300 | 1 |
 | `Inventor.2025.3.msp` | 29.0.16200 (2025 RTM) | 29.30.35600 | 1 |
 | `Inventor.2025.3.2.msp` | 29.30.35600 (2025.3) | 29.30.35600 | Not set |
+| `Inventor.2025.5.msp` | 29.0.16200 (2025 RTM) | 29.50.49800 | Not checked |
+| `Inventor.2026.4.msp` | 30.0.17500 (2026 RTM) | 30.40.43500 | Not checked |
+| `Inventor.2026.4.1.msp` | 30.40.43500 (2026.4) | 30.40.43500 | Not checked |
 
 - A single-dot update patches the RTM files. With `MinorUpdateTargetRTM`, Windows Installer removes the earlier
 	patches and applies the new patch to RTM. Thus the newest update makes Inventor fully up to date.
 - A double-dot update patches the single-dot update. The `2025.3.2` bundle also holds `Inventor.2025.3.msp`, so the
 	installer applies RTM, then 2025.3, then 2025.3.2.
-- The API files of the packages only change in single-dot updates. The version rule of this repository reads
-	`Autodesk.iLogic.Interfaces.dll`, so a double-dot update gives no new version.
+- A double-dot update does not change the product version, but it can change some API files. 2026.4.1 changes only
+	`Autodesk.iLogic.Runtime.dll`, to `30.40.43501.3`. So the version rule of this repository uses the newest file
+	version of the package DLLs, which gives `2026.4.1`.
 
 References:
 
@@ -176,9 +214,13 @@ References:
 
 ## Runner process
 
-[`Tools/Import-InventorApi.ps1`](../Tools/Import-InventorApi.ps1) does these steps, and the
+[`Scripts/Import-InventorApi.ps1`](../Scripts/Import-InventorApi.ps1) does these steps, and the
 [Import workflow](../.github/workflows/Import.yml) runs it on a GitHub runner. It uses public URLs only, and installs
 nothing.
+
+From 2027, the import downloads only the update `.exe`, checks its signature, and extracts the API files from
+`x64\InvCore\InvCore.adix`. With no update, it takes them from the `.adix` of the release media. Then it continues at
+step 5. The steps below are for 2025 and 2026.
 
 1. **Get the RTM files of the year.** Download the release media `.7z`, and extract only `x64\INV\Inventor.msi` and
 	the API files from `x64\INV\PF\ADSK\INV\`. The archive is solid, so 7-Zip must read the block that holds the
@@ -197,9 +239,10 @@ nothing.
 	hold did not change. Each API file in the media must have a `File` key. Stop if not.
 5. **Check the result.** Each `.dll` must have a valid Autodesk signature. A patch that changes the minor version
 	(an update, not a double-dot update) must change `Autodesk.iLogic.Interfaces.dll` to its updated version. Each
-	`.dll` that had the iLogic version in the RTM media must have the iLogic version at the end. From 2026, this
-	includes the interop. The interop of 2025 and earlier has its own version (ex. `29.3.0.0` in 2025.4), so only its
-	major version is checked.
+	`.dll` that had the iLogic version in the RTM media must have at least the iLogic version at the end. A hotfix can
+	make a file newer (2026.4.1), but a file that stays older did not get its update. From 2026, this includes the
+	interop. The interop of 2025 and earlier has its own version (ex. `29.3.0.0` in 2025.4), so only its major version
+	is checked.
 6. **Write `Source/Content/<version>/`** and remove the older folder of that year. If the folder of that version
 	exists, stop, unless the `force` input (`-Force`) is on. The workflow then builds the
 	packages and opens a pull request with the URLs, as Nice3point does. Publish only after the merge, with the
@@ -253,12 +296,25 @@ RTM bytes. The version checks of step 5 then stop the import. Copies of the scri
 3 expected errors: a stale interop, a stale `Autodesk.iLogic.Interfaces.dll`, and a file without a key. To support
 such a patch, read the `!File` table of the patch transform.
 
+### Test of each release
+
+Tested on 2026-12-01 on a local Windows computer, with the links of the examples table. The files in
+`Source/Content/` came from local installations, so they show whether the import gives the same files.
+
+| Sources | Result | Compared with `Source/Content/` |
+| --- | --- | --- |
+| 2025 media + 2025.5 update | `2025.5.0`, 1 patch, 386 seconds with both downloads | Newer than `2025.4.0`, as expected. The interop stays `29.3.0.0`. |
+| 2026 media + 2026.4.1 update | `2026.4.1`, 2 patches (2026.4, then 2026.4.1) | 8 of 9 files byte-identical to `2026.4.0`. Only `Autodesk.iLogic.Runtime.dll` differs, from the hotfix. |
+| 2027 media only | `2027.0.0` from the `.adix` of the media | - |
+| 2027.2 update only, no media | `2027.2.0` from the `.adix` of the update, 27 seconds | 9 of 9 files byte-identical to `2027.2.0` |
+
+The first 2026.4.1 run found two errors, which are now corrected. The check required each DLL to be equal to
+`Autodesk.iLogic.Interfaces.dll`, and the version came from that file only, which gave `2026.4.0`. The first 2027
+run stopped because the 2027 media has no `Inventor.msi`.
+
 Not checked yet:
 
-- An import from the RTM media of 2025 and 2027. Their links work without a sign-in (checked on 2026-12-01).
-- The update links of 2025.4, 2026.4, and 2027.2. They are not in the Community threads.
-- An import from the 3-part `.sfx.exe` media of 2024 and earlier.
-- A double-dot bundle on its RTM media (ex. 2025.3.2: the 2025.3 patch, then the 2025.3.2 patch).
+- An import from the 3-part `.sfx.exe` media of 2024 and earlier. The 2024.5 update link works.
 - A run of the Import workflow on a hosted Windows runner (disk space and download speed). The workflow prints the
 	free disk space.
 
@@ -268,13 +324,13 @@ Not checked yet:
 [ModularPipelines](https://github.com/thomhurst/ModularPipelines) for structure only. The logic for each version is
 a loop with `dotnet pack` and `dotnet nuget push --skip-duplicate`.
 
-| | Revit (Nice3point) | Inventor (this repository) |
-| --- | --- | --- |
-| Update file | `Revit_<year>_<u>_<p>.exe` on `up1.autodesk.com`, about 1.5 GB | `Inventor_<version>_Update.exe` on `up1.autodesk.com`, 0.5 to 0.7 GB |
-| Content | 7z archive with `RCPCOM.adix`, a ZIP with complete files | 7z archive with `.msp` patches, mostly deltas |
-| Base files needed | No | Yes, the RTM files of the year |
-| Signature check | No | Yes |
-| Folders | One for each year, the newest update | The same |
+| | Revit (Nice3point) | Inventor 2025 and 2026 | Inventor 2027 and later |
+| --- | --- | --- | --- |
+| Update file | `Revit_<year>_<u>_<p>.exe` on `up1.autodesk.com`, about 1.5 GB | `Inventor_<version>_Update.exe` on `up1.autodesk.com`, 0.5 to 1.7 GB | `Inventor_<version>_Update.exe` on `up1.autodesk.com`, about 3.6 GB |
+| Content | 7z archive with `RCPCOM.adix`, a ZIP with complete files | 7z archive with `.msp` patches, mostly deltas | 7z archive with `InvCore.adix`, a ZIP with complete files |
+| Base files needed | No | Yes, the RTM files of the year | No |
+| Signature check | No | Yes | Yes |
+| Folders | One for each year, the newest update | The same | The same |
 
 Nice3point workflows:
 

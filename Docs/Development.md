@@ -16,7 +16,7 @@ How to build the packages and add an Inventor release or update. To publish them
 | Path | Contents |
 | --- | --- |
 | `Packages.json` | The packages, their dependencies, and the framework of each release. Their order is the build order. |
-| `Tools/` | The import and build scripts |
+| `Scripts/` | The import and build scripts |
 | `Source/` | The pack project |
 | `Source/Content/` | The Autodesk files, one folder for each release (the newest update) |
 | `.nuget/` | The icon of the packages |
@@ -28,13 +28,13 @@ How to build the packages and add an Inventor release or update. To publish them
 Build the packages from `Source/Content/<version>/` into `artifacts/packages/`:
 
 ```powershell
-./Tools/Build-Packages.ps1
+./Scripts/Build-Packages.ps1
 ```
 
 To build one version as a prerelease:
 
 ```powershell
-./Tools/Build-Packages.ps1 -Version 2027.2.0 -Suffix beta.1
+./Scripts/Build-Packages.ps1 -Version 2027.2.0 -Suffix beta.1
 ```
 
 The pack project maps the source folder to the package folder with one item:
@@ -67,7 +67,8 @@ tells where to find the links and how the import uses them.
 
 1. For a new release, add the year and its framework to `releases` in `Packages.json`, and merge that change.
 2. Select **Actions**, **Import**, and **Run workflow**. Give:
-	- **media** - the URL of the release media `.7z` (the second file of the direct download).
+	- **media** - the URL of the release media `.7z` (the second file of the direct download). From 2027, leave it
+		empty when you give an update: the update holds the complete files.
 	- **update** - the URL of the newest update `.exe`. Leave it empty to import the release (RTM) files.
 	- **force** - replaces the folder of this version if it exists (ex. to replace files that came from a local
 		installation).
@@ -80,19 +81,27 @@ To run the import on your computer, you also need [7-Zip](https://www.7-zip.org/
 that you downloaded:
 
 ```powershell
-./Tools/Import-InventorApi.ps1 -Media '<release media .7z URL or path>' -Update '<update .exe URL or path>'
+./Scripts/Import-InventorApi.ps1 -Media '<release media .7z URL or path>' -Update '<update .exe URL or path>'
+```
+
+From 2027, an update needs no release media:
+
+```powershell
+./Scripts/Import-InventorApi.ps1 -Update '<update .exe URL or path>'
 ```
 
 The import:
 
 - Accepts a URL only on an `autodesk.com` host, with `https`. This also applies to each redirect. It checks the
 	URLs and the media type before a download.
-- Applies the patches of the update to the release files, in their sequence. Each patch must target the release
-	version or the result of the patch before it.
+- From 2027, takes the complete files from the `.adix` package of the update (or of the release media).
+- Before 2027, applies the patches of the update to the release files, in their sequence. Each patch must target
+	the release version or the result of the patch before it.
 - Accepts only `.dll` files with a valid Autodesk signature, and stops if a patched file kept an older version than
 	the iLogic files. Read [Runner process](Autodesk-Installers.md#runner-process).
-- Reads the version from the file version of `Autodesk.iLogic.Interfaces.dll` (ex. `30.10.23300` is `2026.1.0`). If
-	it reads a wrong version, give the correct one with `-Version`.
+- Reads the version from the newest file version of the package DLLs (ex. `30.10.23300` is `2026.1.0`, and the
+	2026.4.1 hotfix gives `30.40.43501`, which is `2026.4.1`). If it reads a wrong version, give the correct one with
+	`-Version`.
 - Removes the older folder of the same release. It stops if a newer folder exists, and if the same folder exists
 	(use `-Force` to replace it).
 

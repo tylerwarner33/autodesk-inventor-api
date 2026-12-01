@@ -8,7 +8,7 @@ the Release workflow.
 ## Rules
 
 - **`Source/Content/` holds Autodesk files**, which the owner keeps in this public repository. Add them only with
-	`Tools/Import-InventorApi.ps1` (or the `Import` workflow, which runs it), which checks the Autodesk signature. Do
+	`Scripts/Import-InventorApi.ps1` (or the `Import` workflow, which runs it), which checks the Autodesk signature. Do
 	not edit them, and do not change their line endings. Add no other Autodesk files, ex. release (RTM) base files or
 	`.msp` patches.
 - **One folder for each release in `Source/Content/`:** the newest update. The import removes the older folder.
@@ -33,6 +33,6 @@ the Release workflow.
 
 ## Check a change
 
-There are no automated tests. After a change to `Packages.json` or a script, run `Tools/Build-Packages.ps1`. Then
+There are no automated tests. After a change to `Packages.json` or a script, run `Scripts/Build-Packages.ps1`. Then
 build a small project for each framework against `artifacts/packages/`, with an isolated package folder
 (`dotnet build --packages <temporary folder>`), so the global cache keeps no test copy.

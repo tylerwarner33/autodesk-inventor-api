@@ -20,13 +20,13 @@
 	A prerelease label to add to each package version (ex. beta.1 makes 2027.2.0-beta.1). The default is none.
 
 .EXAMPLE
-	./Tools/Build-Packages.ps1
+	./Scripts/Build-Packages.ps1
 
 .EXAMPLE
-	./Tools/Build-Packages.ps1 -Version 2027.2.0
+	./Scripts/Build-Packages.ps1 -Version 2027.2.0
 
 .EXAMPLE
-	./Tools/Build-Packages.ps1 -Version 2027.2.0 -Suffix beta.1
+	./Scripts/Build-Packages.ps1 -Version 2027.2.0 -Suffix beta.1
 #>
 [CmdletBinding()]
 param(
@@ -54,7 +54,7 @@ if (Test-Path -LiteralPath $contentFolder) {
 }
 
 if ($available.Count -eq 0) {
-	throw 'Source/Content/ holds no version folder. Run Tools/Import-InventorApi.ps1 first.'
+	throw 'Source/Content/ holds no version folder. Run Scripts/Import-InventorApi.ps1 first.'
 }
 
 if ($Version) {
