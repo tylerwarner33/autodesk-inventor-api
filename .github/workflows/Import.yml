@@ -16,6 +16,10 @@ on:
         description: 'Update .exe URL. Empty imports the release (RTM) files.'
         type: string
         required: false
+      force:
+        description: 'Replace the folder of this version if it exists'
+        type: boolean
+        default: false
 
 concurrency:
   group: import
@@ -23,6 +27,8 @@ concurrency:
 jobs:
   import:
     runs-on: windows-latest
+    # The downloads take about 10 minutes. A stalled run must not keep the runner and the concurrency group.
+    timeout-minutes: 90
     permissions:
       contents: write
       pull-requests: write
@@ -30,6 +36,7 @@ jobs:
       # Environment variables, so the inputs are never part of the script text.
       MEDIA: ${{ inputs.media }}
       UPDATE: ${{ inputs.update }}
+      FORCE: ${{ inputs.force }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v6
@@ -48,6 +55,9 @@ jobs:
           $arguments = @{ Media = $env:MEDIA; WorkFolder = $env:RUNNER_TEMP }
           if ($env:UPDATE) {
               $arguments.Update = $env:UPDATE
+          }
+          if ($env:FORCE -eq 'true') {
+              $arguments.Force = $true
           }
 
           $result = ./Tools/Import-InventorApi.ps1 @arguments
@@ -82,7 +92,10 @@ jobs:
               throw 'The commit failed.'
           }
 
-          git push --set-upstream origin $branch
+          # A run again (ex. after a failed step) finds the branch of the earlier run. Replace it, but only if it did
+          # not change after this read. An empty value means that the branch must not exist.
+          $remote = @(git ls-remote --heads origin "refs/heads/$branch" | ForEach-Object { ($_ -split '\s+')[0] })[0]
+          git push "--force-with-lease=refs/heads/$($branch):$remote" --set-upstream origin $branch
           if ($LASTEXITCODE -ne 0) {
               throw "The push of $branch failed."
           }
@@ -105,7 +118,14 @@ jobs:
           $files
           "@
 
-          gh pr create --base main --head $branch --title "Import the Inventor $env:VERSION API files" --body $body
+          # Update the open pull request of an earlier run, or open a new one.
+          $existing = gh pr list --head $branch --base main --state open --json url --jq '.[].url'
+          if ($existing) {
+              gh pr edit $existing --body $body
+          }
+          else {
+              gh pr create --base main --head $branch --title "Import the Inventor $env:VERSION API files" --body $body
+          }
           if ($LASTEXITCODE -ne 0) {
               throw 'The pull request failed.'
           }

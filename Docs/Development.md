@@ -69,6 +69,8 @@ tells where to find the links and how the import uses them.
 2. Select **Actions**, **Import**, and **Run workflow**. Give:
 	- **media** - the URL of the release media `.7z` (the second file of the direct download).
 	- **update** - the URL of the newest update `.exe`. Leave it empty to import the release (RTM) files.
+	- **force** - replaces the folder of this version if it exists (ex. to replace files that came from a local
+		installation).
 3. The workflow imports the files, builds the packages to check them, and opens a pull request with the URLs and
 	the file versions. Review it and merge it.
 4. Publish with the Release workflow. Read [Publishing](Publishing.md).
@@ -82,10 +84,12 @@ that you downloaded:
 
 The import:
 
-- Accepts a URL only on an `autodesk.com` host, with `https`.
+- Accepts a URL only on an `autodesk.com` host, with `https`. This also applies to each redirect. It checks the
+	URLs and the media type before a download.
 - Applies the patches of the update to the release files, in their sequence. Each patch must target the release
 	version or the result of the patch before it.
-- Accepts only `.dll` files with a valid Autodesk signature.
+- Accepts only `.dll` files with a valid Autodesk signature, and stops if a patched file kept an older version than
+	the iLogic files. Read [Runner process](Autodesk-Installers.md#runner-process).
 - Reads the version from the file version of `Autodesk.iLogic.Interfaces.dll` (ex. `30.10.23300` is `2026.1.0`). If
 	it reads a wrong version, give the correct one with `-Version`.
 - Removes the older folder of the same release. It stops if a newer folder exists, and if the same folder exists

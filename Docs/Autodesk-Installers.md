@@ -170,7 +170,8 @@ nothing.
 	the API files from `x64\INV\PF\ADSK\INV\`. The archive is solid, so 7-Zip must read the block that holds the
 	files. The import downloads the archive on each run, so the repository keeps no more Autodesk files.
 	`actions/cache` is not sufficient: GitHub removes a cache entry that no run reads for 7 days, and updates come
-	months apart.
+	months apart. The import follows each redirect itself and checks its host too. A connection that sends no data
+	for 2 minutes stops the download.
 2. **Get the patches.** Check the Autodesk signature of the update `.exe`, and extract each
 	`x64\INV\Inventor.<version>.msp` from it.
 3. **Check the patch targets.** `ExtractPatchXMLData` of Windows Installer gives the target product, the target
@@ -179,10 +180,14 @@ nothing.
 	sequence). Stop if not.
 4. **Rebuild the files.** Extract the cabinet of each patch. For each API file, take the complete file if the cabinet
 	has one, or apply the `PA19` delta to the current file with `ApplyPatchToFileW`. A file that the cabinet does not
-	hold did not change.
-5. **Check the result.** Each `.dll` must have a valid Autodesk signature. The interop and iLogic file versions must
-	agree.
-6. **Write `Source/Content/<version>/`** and remove the older folder of that year. The workflow then builds the
+	hold did not change. Each API file in the media must have a `File` key. Stop if not.
+5. **Check the result.** Each `.dll` must have a valid Autodesk signature. A patch that changes the minor version
+	(an update, not a double-dot update) must change `Autodesk.iLogic.Interfaces.dll` to its updated version. Each
+	`.dll` that had the iLogic version in the RTM media must have the iLogic version at the end. From 2026, this
+	includes the interop. The interop of 2025 and earlier has its own version (ex. `29.3.0.0` in 2025.4), so only its
+	major version is checked.
+6. **Write `Source/Content/<version>/`** and remove the older folder of that year. If the folder of that version
+	exists, stop, unless the `force` input (`-Force`) is on. The workflow then builds the
 	packages and opens a pull request with the URLs, as Nice3point does. Publish only after the merge, with the
 	Release workflow.
 
@@ -223,9 +228,16 @@ The import script then gave the same 9 files from the local `.7z` and the update
 download of the update. It also stopped, as it must, for a newer folder of the same release, for a folder that
 exists, for a URL that is not on an `autodesk.com` host, and for the 2025.3.2 update with the 2026 release media.
 
+After a code review, a second test on 2026-12-01 gave the same files byte for byte, with no 2026 folder in
+`Source/Content/` and with a relative `-WorkFolder`. The checks of the arguments (a `.zip` media with an update, a
+URL that is not `https` or not on an `autodesk.com` host, an unknown media extension) stop in less than 1 second,
+before a download.
+
 The patch also adds `File` keys that the RTM `File` table does not have (ex. a second set of complete interop
-files). Read the `!File` table of the patch transform to find them. The API files of the packages are in the RTM
-table, so the test did not need them.
+files). The import does not read them. If a later patch puts an API file only under a new key, the file keeps its
+RTM bytes. The version checks of step 5 then stop the import. Copies of the script that remove one key gave the
+3 expected errors: a stale interop, a stale `Autodesk.iLogic.Interfaces.dll`, and a file without a key. To support
+such a patch, read the `!File` table of the patch transform.
 
 Not checked yet:
 

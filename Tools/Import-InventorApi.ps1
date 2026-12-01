@@ -116,39 +116,117 @@ function Get-ArchiveEntry([string] $Archive) {
 		ForEach-Object { $_.Substring(7) }
 }
 
+function Test-Url([string] $Value) {
+	$Value -match '^[a-z]+://'
+}
+
+function Assert-AutodeskUri([uri] $Uri) {
+	if ($Uri.Scheme -ne 'https' -or -not ($Uri.Host -eq 'autodesk.com' -or $Uri.Host.EndsWith('.autodesk.com'))) {
+		throw "'$Uri' is not an https URL on an autodesk.com host."
+	}
+}
+
 function Get-SourceFile([string] $Value, [string] $Folder) {
-	if ($Value -notmatch '^[a-z]+://') {
+	if (-not (Test-Url $Value)) {
 		return (Resolve-Path -LiteralPath $Value).ProviderPath
 	}
 
 	$uri = [uri] $Value
-	if ($uri.Scheme -ne 'https' -or -not ($uri.Host -eq 'autodesk.com' -or $uri.Host.EndsWith('.autodesk.com'))) {
-		throw "'$Value' is not an https URL on an autodesk.com host."
-	}
+	Assert-AutodeskUri $uri
 
 	$path = Join-Path $Folder ([System.IO.Path]::GetFileName($uri.AbsolutePath))
 	Write-Host "Download $($uri.AbsoluteUri)"
 
-	$client = [System.Net.Http.HttpClient]::new()
+	# The script follows the redirects itself, so each host gets the same check. The total time has no limit, but a
+	# connection that sends no data for $idle stops the download.
+	$idle = [timespan]::FromMinutes(2)
+	$handler = [System.Net.Http.SocketsHttpHandler]::new()
+	$handler.AllowAutoRedirect = $false
+	$handler.ConnectTimeout = [timespan]::FromMinutes(1)
+	$client = [System.Net.Http.HttpClient]::new($handler)
 	$client.Timeout = [System.Threading.Timeout]::InfiniteTimeSpan
+	$response = $null
+	$cancel = [System.Threading.CancellationTokenSource]::new()
+
 	try {
-		$response = $client.GetAsync($uri, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+		for ($redirects = 0; ; $redirects++) {
+			$cancel.CancelAfter($idle)
+			$response = $client.GetAsync($uri, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead, $cancel.Token).GetAwaiter().GetResult()
+			$status = [int] $response.StatusCode
+			if ($status -lt 300 -or $status -ge 400) {
+				break
+			}
+
+			$location = $response.Headers.Location
+			$response.Dispose()
+			$response = $null
+			if (-not $location -or $redirects -ge 10) {
+				throw "'$Value' gives more than 10 redirects, or a redirect without a location."
+			}
+
+			$uri = $location.IsAbsoluteUri ? $location : [uri]::new($uri, $location)
+			Assert-AutodeskUri $uri
+		}
+
 		$null = $response.EnsureSuccessStatusCode()
+		$length = $response.Content.Headers.ContentLength
 		$stream = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
 		$file = [System.IO.File]::Create($path)
 		try {
-			$stream.CopyTo($file)
+			$buffer = [byte[]]::new(1MB)
+			while ($true) {
+				$cancel.CancelAfter($idle)
+				$read = $stream.ReadAsync($buffer, 0, $buffer.Length, $cancel.Token).GetAwaiter().GetResult()
+				if ($read -eq 0) {
+					break
+				}
+				$file.Write($buffer, 0, $read)
+			}
+			$written = $file.Length
 		}
 		finally {
 			$file.Dispose()
 			$stream.Dispose()
 		}
+
+		if ($null -ne $length -and $written -ne $length) {
+			throw "The download of '$Value' stopped at $written of $length bytes."
+		}
+	}
+	catch {
+		if ($cancel.IsCancellationRequested) {
+			throw "The download of '$Value' received no data for $($idle.TotalMinutes) minutes."
+		}
+		throw
 	}
 	finally {
+		if ($response) {
+			$response.Dispose()
+		}
+		$cancel.Dispose()
 		$client.Dispose()
 	}
 
 	return $path
+}
+
+function Get-FileVersion([string] $Path) {
+	$info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($Path)
+	[version]::new($info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart)
+}
+
+# A file in a patch cabinet is a binary delta (PA19) or a complete file.
+function Test-PatchDelta([string] $Path) {
+	$header = [byte[]]::new(4)
+	$stream = [System.IO.File]::OpenRead($Path)
+	try {
+		$read = $stream.Read($header, 0, 4)
+	}
+	finally {
+		$stream.Dispose()
+	}
+
+	$read -eq 4 -and [System.Text.Encoding]::ASCII.GetString($header) -eq 'PA19'
 }
 
 function Assert-AutodeskSignature([string] $Path) {
@@ -320,6 +398,28 @@ function Install-UpdatePatch([string] $UpdatePath, [string] $Tree, [string] $Fol
 	}
 
 	$keys = Get-FileKeys $msi
+
+	# A wanted file without a key would keep its RTM bytes and get the version of the update.
+	$noKey = @($wantedFiles | ForEach-Object { "$installRoot\$($_.Folder)\$($_.Name)" } | Where-Object {
+			(Test-Path -LiteralPath (Join-Path $Tree $mediaRoot $_)) -and -not $keys.ContainsKey($_)
+		})
+	if ($noKey.Count -gt 0) {
+		throw "Inventor.msi has no File key for $($noKey -join ', ')."
+	}
+
+	# The versions before the patches. A DLL with the iLogic version in the release media must have it after the
+	# patches too. The interop of 2025 and older has its own version, so the check does not include it.
+	$dlls = @($keys.Keys | Where-Object { $_ -like '*.dll' })
+	$anchor = @($dlls | Where-Object { (Split-Path -Leaf $_) -eq 'Autodesk.iLogic.Interfaces.dll' })
+	if ($anchor.Count -ne 1) {
+		throw 'The release media does not contain Autodesk.iLogic.Interfaces.dll.'
+	}
+	$anchor = $anchor[0]
+	$rtmVersions = @{}
+	foreach ($dll in $dlls) {
+		$rtmVersions[$dll] = Get-FileVersion (Join-Path $Tree $mediaRoot $dll)
+	}
+
 	$current = [version] $property.ProductVersion
 	$applied = @()
 
@@ -345,9 +445,8 @@ function Install-UpdatePatch([string] $UpdatePath, [string] $Tree, [string] $Fol
 			}
 
 			$file = Join-Path $Tree $mediaRoot $path
-			$header = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($patchFile), 0, 4)
 
-			if ($header -eq 'PA19') {
+			if (Test-PatchDelta $patchFile) {
 				$newFile = "$file.new"
 				if (-not [InventorApi.MsPatch]::ApplyPatchToFileW($patchFile, $file, $newFile, 0)) {
 					$code = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
@@ -361,10 +460,27 @@ function Install-UpdatePatch([string] $UpdatePath, [string] $Tree, [string] $Fol
 			}
 		}
 
+		# An update (a new minor version) changes the iLogic files. If the file did not change, the patch can have it
+		# under a File key that the release media does not have.
+		if ($patch.UpdatedVersion -and $patch.UpdatedVersion.Minor -ne $patch.TargetVersion.Minor) {
+			$anchorVersion = Get-FileVersion (Join-Path $Tree $mediaRoot $anchor)
+			if (-not (Test-SameBuild $anchorVersion $patch.UpdatedVersion)) {
+				throw "$($patch.Name) updates Inventor to $($patch.UpdatedVersion), but Autodesk.iLogic.Interfaces.dll is $anchorVersion."
+			}
+		}
+
 		if ($patch.UpdatedVersion) {
 			$current = $patch.UpdatedVersion
 		}
 		$applied += $patch.Name
+	}
+
+	$anchorVersion = Get-FileVersion (Join-Path $Tree $mediaRoot $anchor)
+	foreach ($dll in $dlls | Where-Object { $rtmVersions[$_] -eq $rtmVersions[$anchor] }) {
+		$dllVersion = Get-FileVersion (Join-Path $Tree $mediaRoot $dll)
+		if ($dllVersion -ne $anchorVersion) {
+			throw "'$dll' is $dllVersion, but Autodesk.iLogic.Interfaces.dll is $anchorVersion. In the release media, both were $($rtmVersions[$anchor])."
+		}
 	}
 
 	return $applied
@@ -387,7 +503,22 @@ function Get-PackageVersion([string] $Folder) {
 	return "$year.$update.$patch"
 }
 
+# Check the arguments before a download of several GB.
+$mediaExtension = [System.IO.Path]::GetExtension((Test-Url $Media) ? ([uri] $Media).AbsolutePath : $Media)
+if ($mediaExtension -notin '.7z', '.zip') {
+	throw "'$Media' is not a .7z or .zip release media."
+}
+if ($Update -and $mediaExtension -ne '.7z') {
+	throw 'An update needs a .7z release media, which holds Inventor.msi.'
+}
+foreach ($source in @($Media, $Update) | Where-Object { $_ -and (Test-Url $_) }) {
+	Assert-AutodeskUri ([uri] $source)
+}
+
 $sevenZip = Get-SevenZip
+
+# .NET and Windows Installer do not use the PowerShell location, so the work folder must be a full path.
+$WorkFolder = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($WorkFolder)
 $work = Join-Path $WorkFolder "inventor-api-$([guid]::NewGuid().ToString('N'))"
 $null = New-Item -ItemType Directory -Path $work
 
@@ -398,10 +529,6 @@ try {
 
 	$patches = @()
 	if ($Update) {
-		if ([System.IO.Path]::GetExtension($mediaPath) -ne '.7z') {
-			throw 'An update needs a .7z release media, which holds Inventor.msi.'
-		}
-
 		$updatePath = Get-SourceFile $Update $work
 		$patches = Install-UpdatePatch $updatePath $tree $work
 	}
@@ -451,7 +578,7 @@ try {
 		Version = $packageVersion
 		Files   = @(Get-ChildItem -LiteralPath $target -File).Count
 		Patches = $patches -join ', '
-		Removed = @($sameRelease.Name | Where-Object { $_ -ne $packageVersion }) -join ', '
+		Removed = @($sameRelease | Where-Object Name -ne $packageVersion | ForEach-Object Name) -join ', '
 	}
 }
 finally {
