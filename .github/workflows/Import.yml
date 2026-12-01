@@ -87,6 +87,17 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch --create $branch
           git add --all -- Source/Content
+
+          # A re-import (ex. with force) can give the same bytes as the files in the repository. That is a good
+          # result, not a failure: there is nothing to commit.
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+              $message = "The imported Inventor $env:VERSION files are identical to the files in Source/Content. No pull request is necessary."
+              Write-Host $message
+              "## Import of Inventor $env:VERSION`n`n$message" >> $env:GITHUB_STEP_SUMMARY
+              exit 0
+          }
+
           git commit --message "Import the Inventor $env:VERSION API files"
           if ($LASTEXITCODE -ne 0) {
               throw 'The commit failed.'

@@ -72,7 +72,8 @@ tells where to find the links and how the import uses them.
 	- **force** - replaces the folder of this version if it exists (ex. to replace files that came from a local
 		installation).
 3. The workflow imports the files, builds the packages to check them, and opens a pull request with the URLs and
-	the file versions. Review it and merge it.
+	the file versions. Review it and merge it. If the files are identical to the files in `Source/Content/`, the run
+	opens no pull request and says so in its summary.
 4. Publish with the Release workflow. Read [Publishing](Publishing.md).
 
 To run the import on your computer, you also need [7-Zip](https://www.7-zip.org/). A source can be a URL or a file
