@@ -656,6 +656,12 @@ try {
 
 	if ($updatePath -and (Test-AdixArchive $updatePath)) {
 		# From 2027, an update holds the complete files, so the release media is not necessary.
+		if ($Media) {
+			Write-Warning "$(Split-Path -Leaf $updatePath) holds the complete files. The import does not use -Media."
+		}
+		if ($Base) {
+			Write-Warning "$(Split-Path -Leaf $updatePath) holds the complete files. The import does not use -Base."
+		}
 		Assert-AutodeskSignature $updatePath
 		Expand-AdixPackage $updatePath $mediaTree $workPath
 		$appliedPatches = @("$(Split-Path -Leaf $updatePath) (complete files)")
