@@ -2589,8 +2589,9 @@ Autodesk.iLogic.Interfaces
 </member>
 <member name="M:Autodesk.iLogic.Interfaces.ICadDoc.Launch(System.String)">
  <summary>
- Launches or runs a file in the Windows operating system.  If a data file is specified, it opens in its native application. If an executable file (.exe) is specified, it runs the program.
- If an Inventor file is specified, the file will be opened in the current Inventor session.
+ Launches or opens a file. A non-Inventor file will be opened in the application associated with it.
+ An Inventor file will be opened in the current Inventor session.
+ Some file extensions are not supported.
  </summary>
  <param name="fileName">Absolute or relative path with filename.</param>
  <returns>The process created, or the current Inventor process.</returns>
