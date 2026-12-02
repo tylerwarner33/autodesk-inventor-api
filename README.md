@@ -17,6 +17,7 @@ Each package ID starts with `TylerWarner.Inventor.Api.`, and each package brings
 | `iLogic.Interfaces` | `Autodesk.iLogic.Interfaces` | `Interop`, `iLogic.Types` |
 | `iLogic.Runtime` | `Autodesk.iLogic.Runtime` | `Interop`, `iLogic.Interfaces`, `iLogic.Types` |
 | `iLogic.Automation` | `Autodesk.iLogic.Automation` (no XML documentation) | `Interop`, `iLogic.Interfaces` |
+
 The assemblies are for compile time only. Nothing is copied to your output folder, because Inventor supplies them
 at run time.
 
