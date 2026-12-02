@@ -656,15 +656,13 @@ try {
 
 	if ($updatePath -and (Test-AdixArchive $updatePath)) {
 		# From 2027, an update holds the complete files, so the release media is not necessary.
-		if ($Media) {
-			Write-Warning "$(Split-Path -Leaf $updatePath) holds the complete files. The import does not use -Media."
-		}
-		if ($Base) {
-			Write-Warning "$(Split-Path -Leaf $updatePath) holds the complete files. The import does not use -Base."
+		if ($Media -or $Base) {
+			Write-Host "$(Split-Path -Leaf $updatePath) holds the complete files. The import does not use $($Media ? '-Media' : '-Base')."
 		}
 		Assert-AutodeskSignature $updatePath
 		Expand-AdixPackage $updatePath $mediaTree $workPath
 		$appliedPatches = @("$(Split-Path -Leaf $updatePath) (complete files)")
+		$releaseFilesSource = 'Update'
 	}
 	else {
 		if ($Base) {
@@ -677,6 +675,7 @@ try {
 					Copy-Item -LiteralPath $baseFile -Destination $targetPath
 				}
 			}
+			$releaseFilesSource = 'Base'
 		}
 		elseif (-not $Media) {
 			throw "$(Split-Path -Leaf $updatePath) holds Windows Installer patches, which need the release media (-Media) or the RTM files (-Base)."
@@ -684,6 +683,7 @@ try {
 		else {
 			$mediaPath = Get-SourceFile $Media $workPath
 			Expand-Media $mediaPath $mediaTree $workPath
+			$releaseFilesSource = 'Media'
 		}
 
 		if ($updatePath) {
@@ -732,11 +732,14 @@ try {
 	$null = New-Item -ItemType Directory -Path $targetFolder -Force
 	Copy-Item -Path (Join-Path $stagingFolder '*') -Destination $targetFolder
 
+	# ReleaseFiles tells which input gave the files before the patches: Media, Base, or Update (the complete files of
+	# an .adix update).
 	[pscustomobject]@{
-		Version = $packageVersion
-		Files   = @(Get-ChildItem -LiteralPath $targetFolder -File).Count
-		Patches = $appliedPatches -join ', '
-		Removed = @($sameReleaseFolders | Where-Object Name -ne $packageVersion | ForEach-Object Name) -join ', '
+		Version      = $packageVersion
+		ReleaseFiles = $releaseFilesSource
+		Files        = @(Get-ChildItem -LiteralPath $targetFolder -File).Count
+		Patches      = $appliedPatches -join ', '
+		Removed      = @($sameReleaseFolders | Where-Object Name -ne $packageVersion | ForEach-Object Name) -join ', '
 	}
 }
 finally {

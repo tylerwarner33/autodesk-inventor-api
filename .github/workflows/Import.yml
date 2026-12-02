@@ -75,6 +75,7 @@ jobs:
           $result | Format-List
 
           "version=$($result.Version)" >> $env:GITHUB_OUTPUT
+          "release-files=$($result.ReleaseFiles)" >> $env:GITHUB_OUTPUT
           "patches=$($result.Patches)" >> $env:GITHUB_OUTPUT
           "removed=$($result.Removed)" >> $env:GITHUB_OUTPUT
 
@@ -89,6 +90,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.import.outputs.version }}
+          RELEASE_FILES: ${{ steps.import.outputs.release-files }}
           PATCHES: ${{ steps.import.outputs.patches }}
           REMOVED: ${{ steps.import.outputs.removed }}
         run: |
@@ -127,10 +129,19 @@ jobs:
               "| ``$($_.Name)`` | $($_.Length) | $($fileVersion ? $fileVersion : '-') |"
           }) -join "`n"
 
+          # The script tells which input it used. A 2027 or later update holds the complete files, so the import
+          # does not use a media or base input that was also given.
+          $releaseFiles = switch ($env:RELEASE_FILES) {
+              'Media' { $env:MEDIA }
+              'Base' { "none (RTM files from $env:BASE)" }
+              'Update' { 'none (the update holds the complete files)' }
+              default { throw "Unknown release files source '$env:RELEASE_FILES'." }
+          }
+
           $body = @"
           Imports the Inventor $env:VERSION API files. Publish them with the Release workflow after the merge.
 
-          - Release media: $($env:MEDIA ? $env:MEDIA : ($env:BASE ? "none (RTM files from $env:BASE)" : 'none (the update holds the complete files)'))
+          - Release media: $releaseFiles
           - Update: $($env:UPDATE ? $env:UPDATE : 'none (release files)')
           - Patches applied: $($env:PATCHES ? $env:PATCHES : 'none')
           - Folders removed: $($env:REMOVED ? $env:REMOVED : 'none')
