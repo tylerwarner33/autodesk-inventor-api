@@ -17,7 +17,7 @@ files on a runner from the public Autodesk download links that this page describ
 | API files in an update, 2025 and 2026 | Most are binary deltas (`PA19`). They need the RTM files as a base. |
 | Single-dot update (ex. 2026.1) | A delta from RTM. It is cumulative. |
 | Double-dot update (ex. 2026.4.1) | A delta from the single-dot update before it. The package also holds that single-dot patch. It can change some API files (2026.4.1 changes `Autodesk.iLogic.Runtime.dll`), or none (2025.3.2). |
-| 2027 and later | The release media and each update hold `.adix` packages: ZIP files with complete files, as Revit has. No MSI, no deltas. An update needs no release media. |
+| 2027 and later | The release media and each update hold `.adix` packages: ZIP files with complete files. No MSI, no deltas. An update needs no release media. |
 | Signatures | The `.exe` files have a valid Autodesk Authenticode signature. Check each API file again after you rebuild it. |
 
 ## Find a new update
@@ -158,7 +158,7 @@ delta applies only to its exact base file, so each applied delta proves that its
 
 ## Release media and updates from 2027 (.adix)
 
-From 2027, Inventor uses the package format that Revit already has. The 2027 `.7z` (6.16 GB, 425 files) has no
+From 2027, Inventor uses `.adix` packages. The 2027 `.7z` (6.16 GB, 425 files) has no
 `Inventor.msi` and no loose Inventor files. `manifest\app.inventor.xml` names the packages, and each package folder
 has a `pkg.<name>.xml` and an `.adix` file:
 
@@ -278,7 +278,7 @@ the cabinet files by name (read [Release media of 2024](#release-media-of-2024))
 	is checked.
 6. **Write `Source/Content/<version>/`** and remove the older folder of that year. If the folder of that version
 	exists, stop, unless the `force` input (`-Force`) is on. The workflow then builds the
-	packages and opens a pull request with the URLs, as Nice3point does. Publish only after the merge, with the
+	packages and opens a pull request with the URLs. Publish only after the merge, with the
 	Release workflow.
 
 As an alternative to step 4, `msiexec /a Inventor.msi /p <patch>.msp` patches the complete administrative image.
@@ -350,39 +350,3 @@ Not checked yet:
 
 - A run of the Import workflow on a hosted Windows runner (disk space and download speed). The workflow prints the
 	free disk space.
-
-## Comparison with Nice3point/revit-api
-
-[Nice3point/revit-api](https://github.com/Nice3point/revit-api) publishes the Revit API packages. Its build uses
-[ModularPipelines](https://github.com/thomhurst/ModularPipelines) for structure only. The logic for each version is
-a loop with `dotnet pack` and `dotnet nuget push --skip-duplicate`.
-
-| | Revit (Nice3point) | Inventor 2025 and 2026 | Inventor 2027 and later |
-| --- | --- | --- | --- |
-| Update file | `Revit_<year>_<u>_<p>.exe` on `up1.autodesk.com`, about 1.5 GB | `Inventor_<version>_Update.exe` on `up1.autodesk.com`, 0.5 to 1.7 GB | `Inventor_<version>_Update.exe` on `up1.autodesk.com`, about 3.6 GB |
-| Content | 7z archive with `RCPCOM.adix`, a ZIP with complete files | 7z archive with `.msp` patches, mostly deltas | 7z archive with `InvCore.adix`, a ZIP with complete files |
-| Base files needed | No | Yes, the RTM files of the year | No |
-| Signature check | No | Yes | Yes |
-| Folders | One for each year, the newest update | The same | The same |
-
-Nice3point workflows:
-
-- [`PublishUpdate.yml`](https://github.com/Nice3point/revit-api/blob/main/.github/workflows/PublishUpdate.yml) -
-	manual, with the installer URL as input. It extracts the files and opens a pull request (ex.
-	[Nice3point/revit-api#103](https://github.com/Nice3point/revit-api/pull/103)).
-- [`TrackUpdates.yml`](https://github.com/Nice3point/revit-api/blob/main/.github/workflows/TrackUpdates.yml) -
-	weekly. It reads the Revit release notes and opens an issue for a new update (ex.
-	[Nice3point/revit-api#102](https://github.com/Nice3point/revit-api/issues/102)). It does not find the installer
-	URL.
-- [`PublishRelease.yml`](https://github.com/Nice3point/revit-api/blob/main/.github/workflows/PublishRelease.yml) -
-	starts on each tag push, and packs the folder that `build/appsettings.json` pins.
-- [`ExtractUpdateModule.cs`](https://github.com/Nice3point/revit-api/blob/main/build/Modules/ExtractUpdateModule.cs) -
-	the download and extraction.
-
-The workflows of this repository do the same jobs:
-
-| Job | Nice3point | This repository |
-| --- | --- | --- |
-| Find a new update | `TrackUpdates.yml`, weekly, opens an issue | `TrackUpdates.yml`, weekly, opens an issue |
-| Import the files | `PublishUpdate.yml`, manual, opens a pull request | `Import.yml`, manual, opens a pull request |
-| Publish | `PublishRelease.yml`, on a tag push | `Release.yml`, manual only |
