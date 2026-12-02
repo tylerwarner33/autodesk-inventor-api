@@ -642,6 +642,16 @@
               Looks up a localized string similar to An error occurred in {0}(&quot;{1}&quot;)..
             </summary>
         </member>
+        <member name="P:Autodesk.iLogic.Runtime.Resources.ExceptionMsgs.ThisDocLaunchExtensionNotSupported">
+            <summary>
+              Looks up a localized string similar to {0}: This file extension is not supported: &quot;{1}&quot;.
+            </summary>
+        </member>
+        <member name="P:Autodesk.iLogic.Runtime.Resources.ExceptionMsgs.ThisDocLaunchFileNotFound">
+            <summary>
+              Looks up a localized string similar to {0}: File not found: &quot;{1}&quot;.
+            </summary>
+        </member>
         <member name="P:Autodesk.iLogic.Runtime.Resources.ExceptionMsgs.TitleBlockNotFound">
             <summary>
               Looks up a localized string similar to No title block was found with the name: &quot;{0}&quot;..
