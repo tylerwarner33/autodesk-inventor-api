@@ -42,10 +42,14 @@ each other with that exact version.
 | 2021 | `2021.0.0` | `net48` |
 | 2022 | `2022.0.0` | `net48` |
 | 2023 | `2023.0.0` | `net48` |
-| 2024 | `2024.0.0` | `net48` |
-| 2025 | `2025.4.0` | `net8.0` |
-| 2026 | `2026.4.0` | `net8.0` |
+| 2024 | `2024.5.0` | `net48` |
+| 2025 | `2025.5.0` | `net8.0` |
+| 2026 | `2026.4.1` | `net8.0` |
 | 2027 | `2027.2.0` | `net10.0` |
+
+Each supported release (the current release and the three before it) follows the newest Autodesk update. A weekly
+check of the Inventor release notes finds new updates and releases, and each new version is published after a
+review. The 2020 to 2023 packages get no more updates.
 
 The framework is the one that Inventor hosts. A prerelease (ex. `2027.2.0-beta.1`) is not selected by a floating
 version, so give its full version.

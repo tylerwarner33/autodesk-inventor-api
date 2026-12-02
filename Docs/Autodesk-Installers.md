@@ -20,6 +20,23 @@ files on a runner from the public Autodesk download links that this page describ
 | 2027 and later | The release media and each update hold `.adix` packages: ZIP files with complete files, as Revit has. No MSI, no deltas. An update needs no release media. |
 | Signatures | The `.exe` files have a valid Autodesk Authenticode signature. Check each API file again after you rebuild it. |
 
+## Find a new update
+
+Each release has a public index of its updates in the release notes, with one page for each update:
+
+```
+https://help.autodesk.com/cloudhelp/<year>/ENU/Inventor-ReleaseNotes/files/Inventor_ReleaseNotes_updates_html.html
+```
+
+The page name gives the version and the month (ex.
+`updates/Inventor_ReleaseNotes_updates_2026_4_1_fixed_bugs_november_html.html` is 2026.4.1). The index of a release
+that has no update yet gives 404, and so does the release notes page
+(`Inventor_ReleaseNotes_release_notes_html.html`) of a release that Autodesk has not released.
+
+The weekly Track Updates workflow reads these pages and opens an issue for each new update. Read
+[Find new updates](Development.md#find-new-updates). The pages give no download link, so find the link as the next
+section tells.
+
 ## Find a download link
 
 ### Autodesk Account
@@ -361,3 +378,11 @@ Nice3point workflows:
 	starts on each tag push, and packs the folder that `build/appsettings.json` pins.
 - [`ExtractUpdateModule.cs`](https://github.com/Nice3point/revit-api/blob/main/build/Modules/ExtractUpdateModule.cs) -
 	the download and extraction.
+
+The workflows of this repository do the same jobs:
+
+| Job | Nice3point | This repository |
+| --- | --- | --- |
+| Find a new update | `TrackUpdates.yml`, weekly, opens an issue | `TrackUpdates.yml`, weekly, opens an issue |
+| Import the files | `PublishUpdate.yml`, manual, opens a pull request | `Import.yml`, manual, opens a pull request |
+| Publish | `PublishRelease.yml`, on a tag push | `Release.yml`, manual only |
