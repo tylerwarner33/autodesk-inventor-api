@@ -19,6 +19,8 @@ the Release workflow.
 - **Keep the name `.github/workflows/Release.yml`.** The Trusted Publishing policy on NuGet.org names the file. Do
 	not add a push or tag trigger.
 - **The `Import` workflow publishes nothing.** It opens a pull request. Do not make it publish or merge.
+- **The `TrackUpdates` workflow only opens issues.** It reads the release notes and downloads no Autodesk installer.
+	Do not make it start an import or a release.
 - **Do not mark a package or an Autodesk file as MIT.** The packages use `NOTICE.md` as their license file.
 - **Keep `ref/<framework>/` in each package.** Do not add a `lib/` folder. Consumers must not copy the assemblies.
 - **The folder `Content` matches the `<Content>` item** in the pack project. Keep the two names the same.
