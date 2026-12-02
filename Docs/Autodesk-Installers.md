@@ -346,7 +346,17 @@ The first 2026.4.1 run found two errors, which are now corrected. The check requ
 `Autodesk.iLogic.Interfaces.dll`, and the version came from that file only, which gave `2026.4.0`. The first 2027
 run stopped because the 2027 media has no `Inventor.msi`.
 
-Not checked yet:
+### Hosted runner
 
-- A run of the Import workflow on a hosted Windows runner (disk space and download speed). The workflow prints the
-	free disk space.
+The Import workflow ran on the GitHub `windows-latest` runner on 2026-12-02, one time for each supported release.
+Each run passed. The work folder is `RUNNER_TEMP` on drive `D:`, which had 147 to 220 GB free. The largest download
+is a release media `.7z` of about 5.7 GB.
+
+| Release | Downloads | Import step | Complete run |
+| --- | --- | --- | --- |
+| 2024.5.0 | Update | 15 seconds | 68 seconds |
+| 2025.5.0 | Media and update | 11 minutes 9 seconds | 11 minutes 56 seconds |
+| 2026.4.1 | Media and update | 2 minutes 44 seconds | 3 minutes 55 seconds |
+| 2027.2.0 | Update | 45 seconds | 84 seconds |
+
+The download speed of the Autodesk hosts changes from run to run, so the time of a media download is not fixed.
