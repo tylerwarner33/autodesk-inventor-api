@@ -20,7 +20,7 @@ How to build the packages and add an Inventor release or update. To publish them
 | `Source/` | The pack project |
 | `Source/Content/` | The Autodesk files, one folder for each release (the newest update) |
 | `.nuget/` | The icon of the packages |
-| `.github/workflows/` | The manual Import and Release workflows |
+| `.github/workflows/` | The manual Import and Release workflows, and the weekly Track Updates workflow |
 | `artifacts/` | The built packages. Not in Git. |
 
 ## Build the packages
@@ -64,6 +64,24 @@ cache and build the same version again, NuGet keeps the old copy: delete
 `Source/Content/` keeps one folder for each release: the newest update. The import gets the files from the Autodesk
 download links, installs nothing, and runs no Autodesk program. [Autodesk Inventor installers](Autodesk-Installers.md)
 tells where to find the links and how the import uses them.
+
+### Find new updates
+
+The **Track Updates** workflow runs each Sunday (and by hand). It reads the public
+[Inventor release notes](https://help.autodesk.com/cloudhelp/2026/ENU/Inventor-ReleaseNotes/files/Inventor_ReleaseNotes_updates_html.html)
+of each supported release, and of the next release. For each update that is newer than its folder in
+`Source/Content/`, it opens an issue (ex. "Update the Inventor 2026 packages to 2026.5.0") with the release notes
+link. It skips an issue that has the same title, also a closed one.
+
+The release notes give no download link, so the workflow imports nothing. Find the link, run the Import workflow, and
+close the issue after the release. If Autodesk changes the release notes pages, the workflow fails and does not report
+"up to date": update `Scripts/Find-InventorUpdate.ps1`.
+
+To check on your computer, without an issue:
+
+```powershell
+./Scripts/Find-InventorUpdate.ps1
+```
 
 ### Run the Import workflow
 
