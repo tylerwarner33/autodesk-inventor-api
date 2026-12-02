@@ -1,0 +1,164 @@
+# Imports the Inventor API files of a release or an update from the Autodesk download links, builds the packages to
+# check them, and opens a pull request. It publishes nothing. After the merge, the Release workflow publishes.
+#
+# Docs/Autodesk-Installers.md tells where to find the links. The repository setting "Allow GitHub Actions to create
+# and approve pull requests" must be on.
+name: Import
+
+on:
+  workflow_dispatch:
+    inputs:
+      media:
+        description: 'Release media URL (the .7z of the direct download). Not necessary with an update of 2027 or later.'
+        type: string
+        required: false
+      update:
+        description: 'Update .exe URL. Empty imports the release (RTM) files of the media.'
+        type: string
+        required: false
+      base:
+        description: 'For 2024 only, in place of media: the folder with the RTM files (ex. Source/Content/2024.0.0)'
+        type: string
+        required: false
+      force:
+        description: 'Replace the folder of this version if it exists'
+        type: boolean
+        default: false
+
+concurrency:
+  group: import
+
+jobs:
+  import:
+    runs-on: windows-latest
+    # The downloads take about 10 minutes. A stalled run must not keep the runner and the concurrency group.
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      # Environment variables, so the inputs are never part of the script text.
+      MEDIA: ${{ inputs.media }}
+      UPDATE: ${{ inputs.update }}
+      BASE: ${{ inputs.base }}
+      FORCE: ${{ inputs.force }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Import Files
+        id: import
+        shell: pwsh
+        run: |
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{ Name = 'Free (GB)'; Expression = { [math]::Round($_.Free / 1GB, 1) } }
+
+          $arguments = @{ WorkFolder = $env:RUNNER_TEMP }
+          if ($env:MEDIA) {
+              $arguments.Media = $env:MEDIA
+          }
+          if ($env:UPDATE) {
+              $arguments.Update = $env:UPDATE
+          }
+          if ($env:BASE) {
+              $arguments.Base = $env:BASE
+          }
+          if ($env:FORCE -eq 'true') {
+              $arguments.Force = $true
+          }
+
+          $result = ./Scripts/Import-InventorApi.ps1 @arguments
+          $result | Format-List
+
+          "version=$($result.Version)" >> $env:GITHUB_OUTPUT
+          "release-files=$($result.ReleaseFiles)" >> $env:GITHUB_OUTPUT
+          "patches=$($result.Patches)" >> $env:GITHUB_OUTPUT
+          "removed=$($result.Removed)" >> $env:GITHUB_OUTPUT
+
+      - name: Build NuGet Packages
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.import.outputs.version }}
+        run: ./Scripts/Build-Packages.ps1 -Version $env:VERSION
+
+      - name: Open Pull Request
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.import.outputs.version }}
+          RELEASE_FILES: ${{ steps.import.outputs.release-files }}
+          PATCHES: ${{ steps.import.outputs.patches }}
+          REMOVED: ${{ steps.import.outputs.removed }}
+        run: |
+          $branch = "content/inventor-$env:VERSION"
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --create $branch
+          git add --all -- Source/Content
+
+          # A re-import (ex. with force) can give the same bytes as the files in the repository. That is a good
+          # result, not a failure: there is nothing to commit.
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+              $message = "The imported Inventor $env:VERSION files are identical to the files in Source/Content. No pull request is necessary."
+              Write-Host $message
+              "## Import of Inventor $env:VERSION`n`n$message" >> $env:GITHUB_STEP_SUMMARY
+              exit 0
+          }
+
+          git commit --message "Import the Inventor $env:VERSION API files"
+          if ($LASTEXITCODE -ne 0) {
+              throw 'The commit failed.'
+          }
+
+          # A run again (ex. after a failed step) finds the branch of the earlier run. Replace it, but only if it did
+          # not change after this read. An empty value means that the branch must not exist.
+          $remote = @(git ls-remote --heads origin "refs/heads/$branch" | ForEach-Object { ($_ -split '\s+')[0] })[0]
+          git push "--force-with-lease=refs/heads/$($branch):$remote" --set-upstream origin $branch
+          if ($LASTEXITCODE -ne 0) {
+              throw "The push of $branch failed."
+          }
+
+          $files = (Get-ChildItem "Source/Content/$env:VERSION" -File | ForEach-Object {
+              $fileVersion = $_.VersionInfo.FileVersion
+              "| ``$($_.Name)`` | $($_.Length) | $($fileVersion ? $fileVersion : '-') |"
+          }) -join "`n"
+
+          # The script tells which input it used. A 2027 or later update holds the complete files, so the import
+          # does not use a media or base input that was also given.
+          $releaseFiles = switch ($env:RELEASE_FILES) {
+              'Media' { $env:MEDIA }
+              'Base' { "none (RTM files from $env:BASE)" }
+              'Update' { 'none (the update holds the complete files)' }
+              default { throw "Unknown release files source '$env:RELEASE_FILES'." }
+          }
+
+          $body = @"
+          Imports the Inventor $env:VERSION API files. Publish them with the Release workflow after the merge.
+
+          - Release media: $releaseFiles
+          - Update: $($env:UPDATE ? $env:UPDATE : 'none (release files)')
+          - Patches applied: $($env:PATCHES ? $env:PATCHES : 'none')
+          - Folders removed: $($env:REMOVED ? $env:REMOVED : 'none')
+
+          | File | Size (bytes) | File version |
+          | --- | --- | --- |
+          $files
+          "@
+
+          # Update the open pull request of an earlier run, or open a new one.
+          $existing = gh pr list --head $branch --base main --state open --json url --jq '.[].url'
+          if ($existing) {
+              gh pr edit $existing --body $body
+          }
+          else {
+              gh pr create --base main --head $branch --title "Import the Inventor $env:VERSION API files" --body $body
+          }
+          if ($LASTEXITCODE -ne 0) {
+              throw 'The pull request failed.'
+          }

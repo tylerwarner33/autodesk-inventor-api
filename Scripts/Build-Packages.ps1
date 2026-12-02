@@ -20,13 +20,13 @@
 	A prerelease label to add to each package version (ex. beta.1 makes 2027.2.0-beta.1). The default is none.
 
 .EXAMPLE
-	./Tools/Build-Packages.ps1
+	./Scripts/Build-Packages.ps1
 
 .EXAMPLE
-	./Tools/Build-Packages.ps1 -Version 2027.2.0
+	./Scripts/Build-Packages.ps1 -Version 2027.2.0
 
 .EXAMPLE
-	./Tools/Build-Packages.ps1 -Version 2027.2.0 -Suffix beta.1
+	./Scripts/Build-Packages.ps1 -Version 2027.2.0 -Suffix beta.1
 #>
 [CmdletBinding()]
 param(
@@ -54,7 +54,7 @@ if (Test-Path -LiteralPath $contentFolder) {
 }
 
 if ($available.Count -eq 0) {
-	throw 'Source/Content/ holds no version folder. Run Tools/Import-InventorApi.ps1 first.'
+	throw 'Source/Content/ holds no version folder. Run Scripts/Import-InventorApi.ps1 first.'
 }
 
 if ($Version) {
@@ -85,14 +85,14 @@ foreach ($folder in $available) {
 	$packageVersion = $Suffix ? "$($folder.Name)-$Suffix" : $folder.Name
 
 	foreach ($package in $manifest.packages) {
-		$id = "$($manifest.idPrefix).$($package.name)"
+		$packageId = "$($manifest.idPrefix).$($package.name)"
 
 		$properties = @(
 			"-p:Version=$packageVersion"
 			"-p:ContentVersion=$($folder.Name)"
 			"-p:InventorFramework=$framework"
 			"-p:LibraryName=$($package.assembly)"
-			"-p:PackageId=$id"
+			"-p:PackageId=$packageId"
 			"-p:PackageIdPrefix=$($manifest.idPrefix)"
 			"-p:PackageDependencies=$($package.dependencies -join '+')"
 			"-p:AssemblyDescription=$($package.description) For Inventor $release."
@@ -102,16 +102,16 @@ foreach ($folder in $available) {
 
 		& dotnet restore $project --verbosity quiet @properties
 		if ($LASTEXITCODE -ne 0) {
-			throw "The restore of $id $packageVersion failed."
+			throw "The restore of $packageId $packageVersion failed."
 		}
 
 		& dotnet pack $project --no-build --output $outputFolder --verbosity quiet @properties
 		if ($LASTEXITCODE -ne 0) {
-			throw "The pack of $id $packageVersion failed."
+			throw "The pack of $packageId $packageVersion failed."
 		}
 
 		[pscustomobject]@{
-			Id        = $id
+			Id        = $packageId
 			Version   = $packageVersion
 			Framework = $framework
 		}
