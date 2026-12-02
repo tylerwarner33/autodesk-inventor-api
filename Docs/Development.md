@@ -85,27 +85,19 @@ To check on your computer, without an issue:
 
 ### Run the Import workflow
 
-Select **Actions**, **Import**, and **Run workflow**. Give:
-
-- **media** - the URL of the release media `.7z` (the second file of the direct download). From 2027, leave it
-	empty when you give an update: the update holds the complete files, and the import does not use the media.
-- **update** - the URL of the newest update `.exe`. Leave it empty to import the release (RTM) files.
-- **base** - for 2024 only, in place of **media**: the folder with the 2024 RTM files (`Source/Content/2024.0.0`,
-	or a folder from Git history after it is replaced). The 2024 release media is a format that the import cannot
-	read.
-- **force** - replaces the folder of this version if it exists (ex. to replace files that came from a local
-	installation).
-
-The workflow imports the files, builds the packages to check them, and opens a pull request with the URLs and the
-file versions. Review it and merge it. If the files are identical to the files in `Source/Content/`, the run opens
-no pull request and says so in its summary. Then publish with the Release workflow. Read
-[Publishing](Publishing.md).
+Select **Actions**, **Import**, and **Run workflow**, and give the URLs of the release:
 
 | Release | media | update | base |
 | --- | --- | --- | --- |
-| 2027 and later | Only for the RTM files | The update `.exe` | - |
-| 2025 and 2026 | The `.7z` | The update `.exe` | - |
-| 2024 | - | The update `.exe` | `Source/Content/2024.0.0` |
+| 2027 and later | Only for the RTM files: the update holds the complete files | The update `.exe` | - |
+| 2025 and 2026 | The `.7z` (the second file of the direct download) | The update `.exe` | - |
+| 2024 | - | The update `.exe` | `Source/Content/2024.0.0`, or the folder from Git history after it is replaced. The 2024 media is a format that the import cannot read. |
+
+Leave **update** empty to import the release (RTM) files. **force** replaces the folder of this version if it exists.
+
+The workflow imports the files, builds the packages to check them, and opens a pull request with the URLs and the
+file versions. Review it, merge it, and publish with the Release workflow (read [Publishing](Publishing.md)). If the
+files are identical to the files in `Source/Content/`, the run opens no pull request and says so in its summary.
 
 ### Add a new release (ex. 2028)
 
@@ -152,21 +144,10 @@ For 2024, give the folder of the RTM files in place of the release media:
 ./Scripts/Import-InventorApi.ps1 -Base 'Source/Content/2024.0.0' -Update '<2024 update .exe URL or path>'
 ```
 
-The import:
-
-- Accepts a URL only on an `autodesk.com` host, with `https`. This also applies to each redirect. It checks the
-	URLs and the media type before a download.
-- From 2027, takes the complete files from the `.adix` package of the update (or of the release media).
-- Before 2027, applies the patches of the update to the release files, in their sequence. Each patch must target
-	the release version or the result of the patch before it. With `-Base`, a delta applies only to its exact RTM
-	file, so a wrong base file stops the import.
-- Accepts only `.dll` files with a valid Autodesk signature, and stops if a patched file kept an older version than
-	the iLogic files. Read [Runner process](Autodesk-Installers.md#runner-process).
-- Reads the version from the newest file version of the package DLLs (ex. `30.10.23300` is `2026.1.0`, and the
-	2026.4.1 hotfix gives `30.40.43501`, which is `2026.4.1`). If it reads a wrong version, give the correct one with
-	`-Version`.
-- Removes the older folder of the same release. It stops if a newer folder exists, and if the same folder exists
-	(use `-Force` to replace it).
+The import reads the version from the newest file version of the package DLLs (ex. `30.40.43501` is `2026.4.1`).
+If it reads a wrong version, give the correct one with `-Version`. It removes the older folder of the same release,
+and stops if a newer folder or the same folder exists (use `-Force` to replace it). For the downloads and the checks,
+read [Runner process](Autodesk-Installers.md#runner-process).
 
 For a release before 2025, `-Media` also accepts a `.zip` file of the installer media, without `-Update`.
 

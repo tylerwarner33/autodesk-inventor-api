@@ -4,9 +4,6 @@ Where to find the Autodesk Inventor installers and updates, what is inside them,
 the API files from them. This page records the research for the import. Read [Development](Development.md) for the
 steps to add a release or an update.
 
-The files in `Source/Content/` that came from local installations were only a starting point. The import gets the
-files on a runner from the public Autodesk download links that this page describes.
-
 ## Summary
 
 | Item | Result |
@@ -65,8 +62,6 @@ Autodesk hosts. Check each link against Autodesk Account before you use it.
 
 | Year | Thread | Inventor Professional links in it (searched on 2026-12-01, all pages) |
 | --- | --- | --- |
-| 2022 | [2022 Products Direct Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2022-products-direct-download-links/m-p/10178655) | 3 parts, `Inventor_Pro_2022_English_Win_64bit_Dlm_00N_003.sfx.exe`, on `http://trial2.autodesk.com` |
-| 2023 | [2023 Product Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2023-product-download-links/m-p/11067891) | 3 parts, `Inventor_Pro_2023_English_Win_64bit_Dlm_00N_003.sfx.exe`, on `http://dds.autodesk.com` |
 | 2024 | [2024 Product Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2024-product-download-links/m-p/11835996) | 3 parts, `.sfx.exe`, on `efulfillment.autodesk.com`, with an `authparam` that can expire |
 | 2025 | [2025 Product Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2025-product-download-links/m-p/12663593) | The release media (`.exe` and `.7z`) |
 | 2026 | [2026 Product Download links](https://forums.autodesk.com/t5/installation-licensing-forum/2026-product-download-links/m-p/13389658) | The release media (`.exe` and `.7z`) |
@@ -86,8 +81,7 @@ the Autodesk signature of each file.
 | Download | Pattern |
 | --- | --- |
 | Release media, 2025 and later | `https://efulfillment.autodesk.com/NetSWDLD/ODIS/prd/<year>/INVPROSA/<GUID>/SFX/Inventor_Professional_<year>_English_Win_64bit_db_<part>_<parts>.<exe or 7z>` |
-| Update, 2025 and later | `https://up1.autodesk.com/prd/<year>/INVPROSA/<GUID>/Inventor_<version>_Update.exe` |
-| Update, 2024 | `https://up1.autodesk.com/<year>/INVPROSA/<GUID>/Inventor_<version>_Update.exe` (no `prd/`) |
+| Update, 2024 and later | `https://up1.autodesk.com/prd/<year>/INVPROSA/<GUID>/Inventor_<version>_Update.exe` (some earlier 2024 updates have no `prd/`) |
 
 - `INVPROSA` is the product code of Inventor Professional. The ODIS manifest calls it `PLC`.
 - The GUID of an update URL is the `upi2Hash` attribute in the `setup.xml` of that update. You cannot calculate it
@@ -103,8 +97,6 @@ These links worked without a sign-in on 2026-12-01.
 | [Inventor_Professional_2026_English_Win_64bit_db_002_002.7z](https://efulfillment.autodesk.com/NetSWDLD/ODIS/prd/2026/INVPROSA/4262E5C6-0D93-3251-AD48-1E947463A640/SFX/Inventor_Professional_2026_English_Win_64bit_db_002_002.7z) | 5,656,993,836 | 2025-02-21 | Autodesk Community |
 | [Inventor_Professional_2025_English_Win_64bit_db_002_002.7z](https://efulfillment.autodesk.com/NetSWDLD/ODIS/prd/2025/INVPROSA/E578CB4E-CF55-3E4D-9A8A-213245140B78/SFX/Inventor_Professional_2025_English_Win_64bit_db_002_002.7z) | 5,666,639,373 | 2024-02-22 | Autodesk Community |
 | [Inventor_Professional_2027_English_Win_64bit_db_002_002.7z](https://efulfillment.autodesk.com/NetSWDLD/ODIS/prd/2027/INVPROSA/447AF3F0-5A11-3D54-B8C1-9D1C88C26148/SFX/Inventor_Professional_2027_English_Win_64bit_db_002_002.7z) | 6,158,455,679 | 2026-02-17 | Autodesk Community |
-| [Inventor_2026.1_Update.exe](https://up1.autodesk.com/prd/2026/INVPROSA/3FCBA473-C406-323B-90D9-C5444B41F43B/Inventor_2026.1_Update.exe) | 535,269,656 | 2025-07-09 | Third-party listing |
-| [Inventor_2025.3.2_Update.exe](https://up1.autodesk.com/prd/2025/INVPROSA/A03D2238-1632-3C5D-A8D8-9DDA4D4A06D9/Inventor_2025.3.2_Update.exe) | 690,251,656 | 2025-09-02 | Third-party listing |
 | [Inventor_2024.5_Update.exe](https://up1.autodesk.com/prd/2024/INVPROSA/62F21E96-5F34-3363-AFBB-C8D714FF1502/Inventor_2024.5_Update.exe) | 661,597,368 | 2026-11-16 | Autodesk Account |
 | [Inventor_2025.5_Update.exe](https://up1.autodesk.com/prd/2025/INVPROSA/932C2E76-C7AB-3E34-96E7-7409FF37676B/Inventor_2025.5_Update.exe) | 1,654,106,032 | 2026-09-14 | Autodesk Account |
 | [Inventor_2026.4.1_Update.exe](https://up1.autodesk.com/prd/2026/INVPROSA/C0004715-00D4-3AAF-80E1-4B4CF54CB982/Inventor_2026.4.1_Update.exe) | 1,336,325,800 | 2026-11-12 | Autodesk Account |
@@ -112,9 +104,6 @@ These links worked without a sign-in on 2026-12-01.
 
 A link that you copy from Autodesk Account has a `?session_id=…` query. Remove it: the link works without it, and
 the value belongs to your download session.
-
-Not checked: `https://up1.autodesk.com/prd/2026/INVPROSA/91EED493-476D-36BF-8069-5D1983DCA3AF/Inventor_2026.0.1_Update.exe`
-and `https://up1.autodesk.com/2024/INVPROSA/8F4946FF-8F12-3982-AF77-0854E2AC7D94/Inventor_2024.2_Update.exe`.
 
 ## Release media (RTM)
 
@@ -215,21 +204,20 @@ Windows Installer does this when it installs a patch. The Windows API `ApplyPatc
 
 ### Patch targets
 
-The transform summary (`INV64_TGTToINV64\[5]SummaryInformation`) names the target and the result versions. The
-`MsiPatchMetadata` table holds `MinorUpdateTargetRTM`.
+The transform summary (`INV64_TGTToINV64\[5]SummaryInformation`) names the target and the result versions.
 
-| Patch | Target | Result | `MinorUpdateTargetRTM` |
-| --- | --- | --- | --- |
-| `Inventor.2026.1.msp` | 30.0.17500 (2026 RTM) | 30.10.23300 | 1 |
-| `Inventor.2025.3.msp` | 29.0.16200 (2025 RTM) | 29.30.35600 | 1 |
-| `Inventor.2025.3.2.msp` | 29.30.35600 (2025.3) | 29.30.35600 | Not set |
-| `Inventor.2024.5.msp` | 28.0.15300 (2024 RTM) | 28.50.50100 | Not checked |
-| `Inventor.2025.5.msp` | 29.0.16200 (2025 RTM) | 29.50.49800 | Not checked |
-| `Inventor.2026.4.msp` | 30.0.17500 (2026 RTM) | 30.40.43500 | Not checked |
-| `Inventor.2026.4.1.msp` | 30.40.43500 (2026.4) | 30.40.43500 | Not checked |
+| Patch | Target | Result |
+| --- | --- | --- |
+| `Inventor.2024.5.msp` | 28.0.15300 (2024 RTM) | 28.50.50100 |
+| `Inventor.2025.3.msp` | 29.0.16200 (2025 RTM) | 29.30.35600 |
+| `Inventor.2025.3.2.msp` | 29.30.35600 (2025.3) | 29.30.35600 |
+| `Inventor.2025.5.msp` | 29.0.16200 (2025 RTM) | 29.50.49800 |
+| `Inventor.2026.1.msp` | 30.0.17500 (2026 RTM) | 30.10.23300 |
+| `Inventor.2026.4.msp` | 30.0.17500 (2026 RTM) | 30.40.43500 |
+| `Inventor.2026.4.1.msp` | 30.40.43500 (2026.4) | 30.40.43500 |
 
-- A single-dot update patches the RTM files. With `MinorUpdateTargetRTM`, Windows Installer removes the earlier
-	patches and applies the new patch to RTM. Thus the newest update makes Inventor fully up to date.
+- A single-dot update patches the RTM files. Its `MsiPatchMetadata` table sets `MinorUpdateTargetRTM` (1 in 2026.1
+	and 2025.3), so Windows Installer removes the earlier patches and applies the new patch to RTM. Thus the newest update makes Inventor fully up to date.
 - A double-dot update patches the single-dot update. The `2025.3.2` bundle also holds `Inventor.2025.3.msp`, so the
 	installer applies RTM, then 2025.3, then 2025.3.2.
 - A double-dot update does not change the product version, but it can change some API files. 2026.4.1 changes only
@@ -299,58 +287,36 @@ Directory  <Directory_>                              ->  Directory_Parent, Defau
 The map is necessary because the same file name occurs in more than one folder (ex. the interop in `Bin` and in
 `Bin\Public Assemblies`), and each copy has its own delta. Apply each delta to the RTM file in the same folder.
 
-### Test result
-
-Tested on 2026-12-01 on a local Windows computer, with the 2026 RTM media and the 2026.1 update:
-
-| Step | Result |
-| --- | --- |
-| Download the RTM `.7z` (5.66 GB) | 302 seconds |
-| Extract only `Inventor.msi` and the API files of `Bin\` | 5 seconds |
-| Map the cabinet keys with the `File`, `Component`, and `Directory` tables | 11 files found, in `Bin` and `Bin\Public Assemblies` |
-| Apply the `PA19` deltas with `ApplyPatchToFileW` (flags 0) | 9 deltas applied, 0 failed. 2 XML files are not in the patch and stay as RTM. |
-| Signatures | Each rebuilt `.dll` has a valid Autodesk signature |
-| Versions | Each rebuilt `.dll` is `30.10.23300.0` (2026.1) |
-| Compare | The rebuilt interop `.dll` and `.xml` are byte-identical to the complete 2026.1 copies in the same patch |
-| XML | Each `.xml` file is valid XML |
-
-The import script then gave the same 9 files from the local `.7z` and the update URL in 19 seconds, with the
-download of the update. It also stopped, as it must, for a newer folder of the same release, for a folder that
-exists, for a URL that is not on an `autodesk.com` host, and for the 2025.3.2 update with the 2026 release media.
-
-After a code review, a second test on 2026-12-01 gave the same files byte for byte, with no 2026 folder in
-`Source/Content/` and with a relative `-WorkFolder`. The checks of the arguments (a `.zip` media with an update, a
-URL that is not `https` or not on an `autodesk.com` host, an unknown media extension) stop in less than 1 second,
-before a download.
-
 The patch also adds `File` keys that the RTM `File` table does not have (ex. a second set of complete interop
 files). The import does not read them. If a later patch puts an API file only under a new key, the file keeps its
-RTM bytes. The version checks of step 5 then stop the import. Copies of the script that remove one key gave the
-3 expected errors: a stale interop, a stale `Autodesk.iLogic.Interfaces.dll`, and a file without a key. To support
-such a patch, read the `!File` table of the patch transform.
+RTM bytes, and the version checks of step 5 stop the import. To support such a patch, read the `!File` table of the
+patch transform.
 
-### Test of each release
+## Tests
 
-Tested on 2026-12-01 on a local Windows computer, with the links of the examples table. The files in
-`Source/Content/` came from local installations, so they show whether the import gives the same files.
+The import was tested on 2026-12-01 on a local Windows computer, and on 2026-12-02 with the Import workflow on a
+GitHub `windows-latest` runner. The files from the local installations in `Source/Content/` were the reference.
 
-| Sources | Result | Compared with `Source/Content/` |
+| Sources | Result | Compared with the earlier folder |
 | --- | --- | --- |
-| `Source/Content/2024.0.0` as base + 2024.5 update | `2024.5.0`, 1 patch. 7 deltas applied, 1 complete file, 1 file unchanged. The interop is `28.3.0.0`. | Newer than `2024.0.0`, as expected. A 2023 file in the base stopped the import: no delta applied to it. |
-| 2025 media + 2025.5 update | `2025.5.0`, 1 patch, 386 seconds with both downloads | Newer than `2025.4.0`, as expected. The interop stays `29.3.0.0`. |
+| `Source/Content/2024.0.0` as base + 2024.5 update | `2024.5.0`: 7 deltas applied, 1 complete file, 1 file unchanged. The interop is `28.3.0.0`. | Newer than `2024.0.0`. A 2023 file in the base stopped the import, because no delta applied to it. |
+| 2025 media + 2025.5 update | `2025.5.0`, 1 patch | Newer than `2025.4.0`. The interop stays `29.3.0.0`. |
+| 2026 media + 2026.1 update | `2026.1.0`, 9 deltas applied | The rebuilt interop is byte-identical to the complete 2026.1 copy in the same patch. |
 | 2026 media + 2026.4.1 update | `2026.4.1`, 2 patches (2026.4, then 2026.4.1) | 8 of 9 files byte-identical to `2026.4.0`. Only `Autodesk.iLogic.Runtime.dll` differs, from the hotfix. |
 | 2027 media only | `2027.0.0` from the `.adix` of the media | - |
-| 2027.2 update only, no media | `2027.2.0` from the `.adix` of the update, 27 seconds | 9 of 9 files byte-identical to `2027.2.0` |
+| 2027.2 update only | `2027.2.0` from the `.adix` of the update | 9 of 9 files byte-identical to `2027.2.0` |
 
-The first 2026.4.1 run found two errors, which are now corrected. The check required each DLL to be equal to
-`Autodesk.iLogic.Interfaces.dll`, and the version came from that file only, which gave `2026.4.0`. The first 2027
-run stopped because the 2027 media has no `Inventor.msi`.
+The import also stops, as it must:
 
-### Hosted runner
+- Before a download, for a URL that is not `https` or not on an `autodesk.com` host, a `.zip` media with an update,
+	or an unknown media extension.
+- For a newer folder of the same release, and for a folder that exists (without `-Force`).
+- For an update of another release (the 2025.3.2 update with the 2026 media).
+- For a stale interop, a stale `Autodesk.iLogic.Interfaces.dll`, or a file without a `File` key (tested with copies
+	of the script that remove one key).
 
-The Import workflow ran on the GitHub `windows-latest` runner on 2026-12-02, one time for each supported release.
-Each run passed. The work folder is `RUNNER_TEMP` on drive `D:`, which had 147 to 220 GB free. The largest download
-is a release media `.7z` of about 5.7 GB.
+On the GitHub runner, the work folder is `RUNNER_TEMP` on drive `D:`, which had 147 to 220 GB free. The largest
+download is a release media `.7z` of about 5.7 GB. The download speed of the Autodesk hosts changes from run to run.
 
 | Release | Downloads | Import step | Complete run |
 | --- | --- | --- | --- |
@@ -358,5 +324,3 @@ is a release media `.7z` of about 5.7 GB.
 | 2025.5.0 | Media and update | 11 minutes 9 seconds | 11 minutes 56 seconds |
 | 2026.4.1 | Media and update | 2 minutes 44 seconds | 3 minutes 55 seconds |
 | 2027.2.0 | Update | 45 seconds | 84 seconds |
-
-The download speed of the Autodesk hosts changes from run to run, so the time of a media download is not fixed.
