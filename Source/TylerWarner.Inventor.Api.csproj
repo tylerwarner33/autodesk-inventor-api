@@ -27,7 +27,7 @@
 	<PropertyGroup>
 		<PackageType>Dependency</PackageType>
 		<Authors>TylerWarner</Authors>
-		<Description>Unofficial package. $(AssemblyDescription) Compile time only.</Description>
+		<Description>$(AssemblyDescription) Compile time only.</Description>
 		<PackageTags>autodesk;inventor;ilogic;api;reference</PackageTags>
 		<PackageProjectUrl>https://github.com/tylerwarner33/autodesk-inventor-api</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/tylerwarner33/autodesk-inventor-api</RepositoryUrl>
