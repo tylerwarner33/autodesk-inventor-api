@@ -32,13 +32,12 @@
 		<PackageProjectUrl>https://github.com/tylerwarner33/autodesk-inventor-api</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/tylerwarner33/autodesk-inventor-api</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
-		<PackageLicenseFile>NOTICE.md</PackageLicenseFile>
+		<PackageLicenseFile>README.md</PackageLicenseFile>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageIcon>images/PackageIcon.png</PackageIcon>
 	</PropertyGroup>
 
 	<ItemGroup>
-		<None Include="..\NOTICE.md" Pack="true" PackagePath="" />
 		<None Include="..\README.md" Pack="true" PackagePath="" />
 		<None Include="..\.nuget\PackageIcon.png" Pack="true" PackagePath="images/" />
 		<Content Include="Content\$(ContentVersion)\$(LibraryName).*" PackagePath="ref\$(TargetFramework)\" />

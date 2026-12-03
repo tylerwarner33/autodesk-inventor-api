@@ -21,7 +21,8 @@ the Release workflow.
 - **The `Import` workflow publishes nothing.** It opens a pull request. Do not make it publish or merge.
 - **The `TrackUpdates` workflow only opens issues.** It reads the release notes and downloads no Autodesk installer.
 	Do not make it start an import or a release.
-- **Do not mark a package or an Autodesk file as MIT.** The packages use `NOTICE.md` as their license file.
+- **Do not mark a package or an Autodesk file as MIT.** The packages use `README.md` as their license file. Its
+	`License` section limits the MIT license to this repository and excludes the Autodesk files.
 - **Keep `ref/<framework>/` in each package.** Do not add a `lib/` folder. Consumers must not copy the assemblies.
 - **The folder `Content` matches the `<Content>` item** in the pack project. Keep the two names the same.
 - **The order in `Packages.json` is the build order.** Put a package after the packages that it depends on.
