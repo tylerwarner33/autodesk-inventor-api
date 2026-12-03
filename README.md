@@ -2,9 +2,6 @@
 
 Multi-version NuGet packages for the Autodesk Inventor and iLogic API reference assemblies.
 
-> This project is not affiliated with Autodesk. The assemblies and their XML documentation are Autodesk files,
-> the MIT license does not apply to them, and this project grants no rights to them. Read [NOTICE.md](https://github.com/tylerwarner33/autodesk-inventor-api/blob/main/NOTICE.md).
-
 ## Packages
 
 Each package ID starts with `TylerWarner.Inventor.Api.`, and each package brings its dependencies.
@@ -58,4 +55,6 @@ To build or publish the packages, read [Development](https://github.com/tylerwar
 ## License
 
 [MIT](https://github.com/tylerwarner33/autodesk-inventor-api/blob/main/LICENSE) for the source code, scripts, and documentation of this repository only.
-It does not apply to Autodesk files. Read [NOTICE.md](https://github.com/tylerwarner33/autodesk-inventor-api/blob/main/NOTICE.md).
+It does not apply to Autodesk files, which include the Inventor and iLogic assemblies and their XML documentation.
+Those files are the property of Autodesk, Inc. and are subject to Autodesk's license terms. This project grants no rights to them.
+Autodesk and Inventor are trademarks of Autodesk, Inc.

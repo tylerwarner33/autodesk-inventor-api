@@ -1,6 +1,6 @@
 # Autodesk Inventor API packages
 
-Builds unofficial NuGet reference packages from the Autodesk Inventor and iLogic assemblies in `Source/Content/`.
+Builds NuGet reference packages from the Autodesk Inventor and iLogic assemblies in `Source/Content/`.
 See `README.md` for the packages and the version rule, `Docs/Development.md` for the build and import commands,
 `Docs/Autodesk-Installers.md` for the Autodesk download links and installer formats, and `Docs/Publishing.md` for
 the Release workflow.
@@ -21,7 +21,8 @@ the Release workflow.
 - **The `Import` workflow publishes nothing.** It opens a pull request. Do not make it publish or merge.
 - **The `TrackUpdates` workflow only opens issues.** It reads the release notes and downloads no Autodesk installer.
 	Do not make it start an import or a release.
-- **Do not mark a package or an Autodesk file as MIT.** The packages use `NOTICE.md` as their license file.
+- **The packages use the MIT license in `LICENSE`.** The `License` section of `README.md` holds the disclaimer for
+	the Autodesk files. Keep it.
 - **Keep `ref/<framework>/` in each package.** Do not add a `lib/` folder. Consumers must not copy the assemblies.
 - **The folder `Content` matches the `<Content>` item** in the pack project. Keep the two names the same.
 - **The order in `Packages.json` is the build order.** Put a package after the packages that it depends on.
