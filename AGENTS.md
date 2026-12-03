@@ -1,6 +1,6 @@
 # Autodesk Inventor API packages
 
-Builds unofficial NuGet reference packages from the Autodesk Inventor and iLogic assemblies in `Source/Content/`.
+Builds NuGet reference packages from the Autodesk Inventor and iLogic assemblies in `Source/Content/`.
 See `README.md` for the packages and the version rule, `Docs/Development.md` for the build and import commands,
 `Docs/Autodesk-Installers.md` for the Autodesk download links and installer formats, and `Docs/Publishing.md` for
 the Release workflow.
