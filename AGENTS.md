@@ -9,9 +9,10 @@ the Release workflow.
 
 - **`Source/Content/` holds Autodesk files**, which the owner keeps in this public repository. Add them only with
 	`Scripts/Import-InventorApi.ps1` (or the `Import` workflow, which runs it), which checks the Autodesk signature. Do
-	not edit them, and do not change their line endings. Add no other Autodesk files, ex. release (RTM) base files or
-	`.msp` patches.
-- **One folder for each release in `Source/Content/`:** the newest update. The import removes the older folder.
+	not edit them, and do not change their line endings. Add no other Autodesk files, ex. `.msp` patches or installer
+	media.
+- **Two folders for each release in `Source/Content/`:** the RTM (`<year>.0.0`) and the newest update. An update
+	import removes the older update folder, and keeps the RTM folder.
 - **Download Autodesk files only from an `autodesk.com` host.** Do not use a link from another site, even when it
 	names an Autodesk file.
 - **Do not publish a package** to nuget.org or another shared feed unless the owner tells you to. This includes a

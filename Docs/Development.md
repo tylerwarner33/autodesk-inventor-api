@@ -18,7 +18,7 @@ How to build the packages and add an Inventor release or update. To publish them
 | `Packages.json` | The packages, their dependencies, and the framework of each release. Their order is the build order. |
 | `Scripts/` | The import and build scripts |
 | `Source/` | The pack project |
-| `Source/Content/` | The Autodesk files, one folder for each release (the newest update) |
+| `Source/Content/` | The Autodesk files, two folders for each release (the RTM and the newest update) |
 | `.nuget/` | The icon of the packages |
 | `.github/workflows/` | The manual Import and Release workflows, and the weekly Track Updates workflow |
 | `artifacts/` | The built packages. Not in Git. |
@@ -61,8 +61,8 @@ cache and build the same version again, NuGet keeps the old copy: delete
 
 ## Add a release or an update
 
-`Source/Content/` keeps one folder for each release: the newest update. The import gets the files from the Autodesk
-download links, installs nothing, and runs no Autodesk program. [Autodesk Inventor installers](Autodesk-Installers.md)
+`Source/Content/` keeps two folders for each release: the RTM (`<year>.0.0`) and the newest update. The RTM
+packages let an add-in load in each update of a release. The import gets the files from the Autodesk download links, installs nothing, and runs no Autodesk program. [Autodesk Inventor installers](Autodesk-Installers.md)
 tells where to find the links and how the import uses them.
 
 ### Find new updates
@@ -91,7 +91,7 @@ Select **Actions**, **Import**, and **Run workflow**, and give the URLs of the r
 | --- | --- | --- | --- |
 | 2027 and later | Only for the RTM files: the update holds the complete files | The update `.exe` | - |
 | 2025 and 2026 | The `.7z` (the second file of the direct download) | The update `.exe` | - |
-| 2024 | - | The update `.exe` | `Source/Content/2024.0.0`, or the folder from Git history after it is replaced. The 2024 media is a format that the import cannot read. |
+| 2024 | - | The update `.exe` | `Source/Content/2024.0.0`. The 2024 media is a format that the import cannot read. |
 
 Leave **update** empty to import the release (RTM) files. **force** replaces the folder of this version if it exists.
 
@@ -108,8 +108,8 @@ files are identical to the files in `Source/Content/`, the run opens no pull req
 	`<year>.0.0`.
 3. Publish it with the Release workflow. To publish before the first update, you can give a **suffix**
 	(ex. `beta.1`).
-4. For each update, run the Import workflow with only **update**. Each pull request replaces the older folder of
-	the release. Publish each one.
+4. For each update, run the Import workflow with only **update**. Each pull request replaces the older update
+	folder of the release, and keeps the `<year>.0.0` folder. Publish each one.
 
 The import supports only the releases that Autodesk supports: the current release and the three before it. When a
 new release comes out, the oldest one drops out. Its folder and its packages stay as they are, and it gets no more
@@ -145,11 +145,16 @@ For 2024, give the folder of the RTM files in place of the release media:
 ```
 
 The import reads the version from the newest file version of the package DLLs (ex. `30.40.43501` is `2026.4.1`).
-If it reads a wrong version, give the correct one with `-Version`. It removes the older folder of the same release,
-and stops if a newer folder or the same folder exists (use `-Force` to replace it). For the downloads and the checks,
+If it reads a wrong version, give the correct one with `-Version`. An update import removes the older update
+folder of the same release, keeps the `<year>.0.0` folder, and stops if a newer update folder exists. An RTM import
+removes no other folder. Each import stops if the same folder exists (use `-Force` to replace it). For the downloads and the checks,
 read [Runner process](Autodesk-Installers.md#runner-process).
 
 For a release before 2025, `-Media` also accepts a `.zip` file of the installer media, without `-Update`.
+
+The RTM files of 2024 came from a local installation of the 2024 release. To restore them, give their folder
+with only `-Base` (ex. a folder from Git history, `git show a1e02dd^:Source/Content/2024.0.0/<file>`). The import
+checks the signatures and writes `2024.0.0`.
 
 The files of 2020 to 2023 in `Source/Content/` came from installer media and local installations, before this import
 existed, and stay as they are.

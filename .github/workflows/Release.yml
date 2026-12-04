@@ -83,6 +83,8 @@ jobs:
         run: |
           $versions = $env:VERSION -eq 'all' ? @((Get-ChildItem Source/Content -Directory).Name | Sort-Object) : @($env:VERSION)
 
+          $highestVersion = @((Get-ChildItem Source/Content -Directory).Name | ForEach-Object { [version] $_ } | Sort-Object)[-1]
+
           # A prerelease never becomes the "Latest" release on GitHub.
           $options = @()
           if ($env:SUFFIX) {
@@ -98,8 +100,15 @@ jobs:
                   continue
               }
 
+              # Only the highest version in Source/Content/ becomes the "Latest" release. An RTM version (ex.
+              # 2027.0.0) or an update of an older release, published after a higher version, must not.
+              $releaseOptions = @($options)
+              if ([version] $version -lt $highestVersion) {
+                  $releaseOptions += '--latest=false'
+              }
+
               $packages = @((Get-ChildItem "artifacts/packages/*.$tag.nupkg").FullName)
-              gh release create $tag @packages @options --target $env:GITHUB_SHA --title $tag --generate-notes
+              gh release create $tag @packages @releaseOptions --target $env:GITHUB_SHA --title $tag --generate-notes
               if ($LASTEXITCODE -ne 0) {
                   throw "The release $tag failed."
               }

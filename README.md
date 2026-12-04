@@ -24,25 +24,30 @@ The assemblies are for compile time only. Nothing is copied to your output folde
 </ItemGroup>
 ```
 
-For a project that builds for more than one release, use a property (ex. `Version="$(InventorVersion).*"`).
+A floating version (`2027.*`) gives the newest update. An add-in built against it can fail to load in an Inventor
+that does not have that update. To support each update of a release, give the RTM version (ex. `Version="2027.0.0"`).
+
+For a project that builds for more than one release, use a property (ex. `Version="$(InventorVersion).*"` or
+`Version="$(InventorVersion).0.0"`).
 With central package management, a floating version also needs `CentralPackageFloatingVersionsEnabled`.
 
 ## Versions
 
 The version is `<product year>.<update>.<patch>`. All packages of a release have the same version and depend on each other with that exact version.
 
-| Inventor | Version | Framework |
-| --- | --- | --- |
-| 2020 | `2020.0.0` | `net47` |
-| 2021 | `2021.0.0` | `net48` |
-| 2022 | `2022.0.0` | `net48` |
-| 2023 | `2023.0.0` | `net48` |
-| 2024 | `2024.5.0` | `net48` |
-| 2025 | `2025.5.0` | `net8.0` |
-| 2026 | `2026.4.1` | `net8.0` |
-| 2027 | `2027.2.0` | `net10.0` |
+| Inventor | RTM | Newest update | Framework |
+| --- | --- | --- | --- |
+| 2020 | `2020.0.0` | - | `net47` |
+| 2021 | `2021.0.0` | - | `net48` |
+| 2022 | `2022.0.0` | - | `net48` |
+| 2023 | `2023.0.0` | - | `net48` |
+| 2024 | `2024.0.0` | `2024.5.0` | `net48` |
+| 2025 | `2025.0.0` | `2025.5.0` | `net8.0` |
+| 2026 | `2026.0.0` | `2026.4.1` | `net8.0` |
+| 2027 | `2027.0.0` | `2027.2.0` | `net10.0` |
 
-Each supported release (the current release and the three before it) follows the newest Autodesk update.
+Each supported release (the current release and the three before it) has an RTM version and follows the newest
+Autodesk update.
 A weekly check of the Inventor release notes finds new updates and releases, and each new version is published after a review.
 The 2020 to 2023 packages get no more updates.
 
