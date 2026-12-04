@@ -264,7 +264,8 @@ the cabinet files by name (read [Release media of 2024](#release-media-of-2024))
 	make a file newer (2026.4.1), but a file that stays older did not get its update. From 2026, this includes the
 	interop. The interop of 2025 and earlier has its own version (ex. `29.3.0.0` in 2025.4), so only its major version
 	is checked.
-6. **Write `Source/Content/<version>/`** and remove the older folder of that year. If the folder of that version
+6. **Write `Source/Content/<version>/`.** An update import removes the older update folder of that year, and keeps
+	the RTM folder (`<year>.0.0`). If the folder of that version
 	exists, stop, unless the `force` input (`-Force`) is on. The workflow then builds the
 	packages and opens a pull request with the URLs. Publish only after the merge, with the
 	Release workflow.

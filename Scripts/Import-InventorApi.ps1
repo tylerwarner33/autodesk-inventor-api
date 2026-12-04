@@ -22,8 +22,9 @@
 	Each .dll must have a valid Autodesk signature. The package version is <product year>.<update>.<patch>. It
 	comes from the newest file version of the package DLLs.
 
-	Source/Content/ keeps one folder for each release: the newest update. The import removes an older folder of the
-	same release, and stops if a newer folder exists.
+	Source/Content/ keeps two folders for each release: the RTM (<year>.0.0) and the newest update. An update import
+	removes an older update folder of the same release, and stops if a newer update folder exists. It keeps the RTM
+	folder. An RTM import removes no other folder.
 
 	Needs Windows (Windows Installer and mspatcha.dll) and 7-Zip (7z.exe in PATH or in Program Files).
 
@@ -37,7 +38,8 @@
 .PARAMETER Base
 	A folder with the RTM files of the release, in place of -Media (ex. Source/Content/2024.0.0). Use it for 2024: its
 	release media is a self-extracting format that the script cannot read. A delta of the update applies only to its
-	exact RTM file, so a wrong base file stops the import.
+	exact RTM file, so a wrong base file stops the import. Without -Update, the import copies the base files (ex. to
+	restore the 2024.0.0 folder from a folder that Git history gives).
 
 .PARAMETER Version
 	Replaces the version that the script reads from the files.
@@ -620,11 +622,11 @@ function Get-PackageVersion([string] $StagingFolder) {
 }
 
 # Check the arguments before a download of several GB.
-if (-not $Media -and -not $Update) {
-	throw 'Give -Media, -Update, or both.'
+if (-not $Media -and -not $Update -and -not $Base) {
+	throw 'Give -Media, -Update, or both, or -Base.'
 }
-if ($Base -and ($Media -or -not $Update)) {
-	throw 'Give -Base with -Update, and without -Media.'
+if ($Base -and $Media) {
+	throw 'Give -Base without -Media.'
 }
 if ($Base -and -not (Test-Path -LiteralPath $Base -PathType Container)) {
 	throw "The base folder '$Base' does not exist."
@@ -712,21 +714,32 @@ try {
 		throw "Inventor $releaseYear is not in the releases of Packages.json."
 	}
 
-	# One folder for each release: the newest update.
-	$sameReleaseFolders = @(Get-ChildItem -LiteralPath $contentFolder -Directory -ErrorAction SilentlyContinue |
-			Where-Object Name -Match "^$releaseYear\.\d+\.\d+$")
-	$newerFolders = @($sameReleaseFolders | Where-Object { [version] $_.Name -gt [version] $packageVersion })
-	if ($newerFolders.Count -gt 0) {
-		throw "Source/Content/ holds $($newerFolders.Name -join ', '), which is newer than $packageVersion."
-	}
-
+	# Two folders for each release: the RTM (<year>.0.0) and the newest update. An RTM import keeps the update folder,
+	# and an update import keeps the RTM folder.
 	$targetFolder = Join-Path $contentFolder $packageVersion
 	if ((Test-Path -LiteralPath $targetFolder) -and -not $Force) {
 		throw "'$targetFolder' exists. Use -Force to replace it."
 	}
 
-	foreach ($releaseFolder in $sameReleaseFolders) {
-		Remove-Item -LiteralPath $releaseFolder.FullName -Recurse -Force
+	$isReleaseVersion = $packageVersion -eq "$releaseYear.0.0"
+	$updateFolders = @(Get-ChildItem -LiteralPath $contentFolder -Directory -ErrorAction SilentlyContinue |
+			Where-Object Name -Match "^$releaseYear\.\d+\.\d+$" |
+			Where-Object Name -NE "$releaseYear.0.0")
+	if (-not $isReleaseVersion) {
+		$newerFolders = @($updateFolders | Where-Object { [version] $_.Name -gt [version] $packageVersion })
+		if ($newerFolders.Count -gt 0) {
+			throw "Source/Content/ holds $($newerFolders.Name -join ', '), which is newer than $packageVersion."
+		}
+	}
+
+	$replacedFolders = @(
+		Get-Item -LiteralPath $targetFolder -ErrorAction SilentlyContinue
+		if (-not $isReleaseVersion) {
+			$updateFolders | Where-Object Name -NE $packageVersion
+		}
+	)
+	foreach ($replacedFolder in $replacedFolders) {
+		Remove-Item -LiteralPath $replacedFolder.FullName -Recurse -Force
 	}
 
 	$null = New-Item -ItemType Directory -Path $targetFolder -Force
@@ -739,7 +752,7 @@ try {
 		ReleaseFiles = $releaseFilesSource
 		Files        = @(Get-ChildItem -LiteralPath $targetFolder -File).Count
 		Patches      = $appliedPatches -join ', '
-		Removed      = @($sameReleaseFolders | Where-Object Name -ne $packageVersion | ForEach-Object Name) -join ', '
+		Removed      = @($replacedFolders | Where-Object Name -NE $packageVersion | ForEach-Object Name) -join ', '
 	}
 }
 finally {
