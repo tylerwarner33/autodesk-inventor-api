@@ -44,6 +44,12 @@ section tells.
 3. For the release media, open the product, select the arrow next to **Install**, and select **Direct download**.
 4. To get the URL and not the file, use **Copy Download Link**.
 
+Autodesk Account gives only the newest update of each release, and sometimes one update before it. When a newer
+update replaces an update, Autodesk removes the older one, also with the release date filter set to **All**. Import
+and publish each update while Autodesk Account gives it. A version that you do not publish then cannot be added
+later. On 2026-12-04, Autodesk Account gave these Inventor Professional updates for 2024 to 2027: 2024.5, 2025.4.2,
+2025.5, 2026.4.1, 2027.1, and 2027.2. It did not give 2024.1 to 2024.4, 2025.1 to 2025.4.1, or 2026.1 to 2026.4.
+
 Autodesk documentation:
 
 - [How to get a direct download link rather than web install file](https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/How-to-get-a-direct-download-link-rather-than-web-install-file-for-Autodesk-software.html)
