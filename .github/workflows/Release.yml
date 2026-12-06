@@ -1,6 +1,6 @@
 # Builds the packages of one version in Source/Content/ (or of all versions), publishes them to NuGet.org with Trusted
 # Publishing, and creates a GitHub release for each version. It starts only by hand, because a published package
-# version cannot be replaced.
+# version cannot be replaced. With "unlist", it only unlists prerelease versions on NuGet.org.
 #
 # NuGet.org needs a Trusted Publishing policy that names this repository and this file name. The NUGET_USER repository
 # variable holds the NuGet.org profile name. It is not a secret: it is public on NuGet.org, and as a secret GitHub
@@ -18,6 +18,10 @@ on:
         description: 'Prerelease suffix (ex. beta.1). Empty publishes a stable version.'
         type: string
         required: false
+      unlist:
+        description: 'Unlist the prerelease packages of the version and suffix on NuGet.org, and publish nothing. Needs a suffix.'
+        type: boolean
+        default: false
 
 concurrency:
   group: release
@@ -32,6 +36,7 @@ jobs:
       # Environment variables, so the inputs are never part of the script text.
       VERSION: ${{ inputs.version }}
       SUFFIX: ${{ inputs.suffix }}
+      UNLIST: ${{ inputs.unlist }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v6
@@ -41,7 +46,17 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # A stable version is never unlisted: consumers with a floating version would lose it.
+      - name: Check Inputs
+        if: ${{ inputs.unlist }}
+        shell: pwsh
+        run: |
+          if (-not $env:SUFFIX) {
+              throw 'Give a suffix to unlist. The workflow unlists only prerelease versions.'
+          }
+
       - name: Build NuGet Packages
+        if: ${{ !inputs.unlist }}
         shell: pwsh
         run: |
           if ($env:VERSION -eq 'all') {
@@ -59,6 +74,7 @@ jobs:
           user: ${{ vars.NUGET_USER }}
 
       - name: Publish To NuGet.org
+        if: ${{ !inputs.unlist }}
         shell: pwsh
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
@@ -76,7 +92,28 @@ jobs:
               }
           }
 
+      # On NuGet.org, "dotnet nuget delete" unlists a version. It does not delete it.
+      - name: Unlist From NuGet.org
+        if: ${{ inputs.unlist }}
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          $config = Get-Content Packages.json -Raw | ConvertFrom-Json
+          $versions = $env:VERSION -eq 'all' ? @((Get-ChildItem Source/Content -Directory).Name | Sort-Object { [version] $_ }) : @($env:VERSION)
+
+          foreach ($version in $versions) {
+              foreach ($package in $config.packages) {
+                  $id = "$($config.idPrefix).$($package.name)"
+                  dotnet nuget delete $id "$version-$env:SUFFIX" --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json --non-interactive
+                  if ($LASTEXITCODE -ne 0) {
+                      throw "The unlist of $id $version-$env:SUFFIX failed."
+                  }
+              }
+          }
+
       - name: Create Releases
+        if: ${{ !inputs.unlist }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

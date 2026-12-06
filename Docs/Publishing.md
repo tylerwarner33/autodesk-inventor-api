@@ -11,6 +11,16 @@ It starts only by hand: select **Actions**, **Release**, and **Run workflow**. T
 To test the workflow, or to publish a prerelease, also give a **suffix** (ex. `beta.1`). The packages and the
 release get the version `2027.2.0-beta.1`, and GitHub marks the release as a prerelease.
 
+## Unlist a prerelease
+
+After a review, unlist the prerelease packages, so that NuGet.org search shows only the stable versions. Run the
+workflow with the same version and suffix, and select **unlist**. It builds and publishes nothing, and it keeps the
+GitHub releases. An unlisted version stays on NuGet.org, and a project that gives its exact version can still restore
+it.
+
+The workflow unlists only a prerelease: it stops if the suffix is empty. The Trusted Publishing policy on NuGet.org
+must allow unlist.
+
 ## Rules
 
 - **A published version cannot be replaced**, and this includes a prerelease. NuGet.org lets you unlist it, not
