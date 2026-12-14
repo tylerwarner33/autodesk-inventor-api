@@ -1,0 +1,17 @@
+# Keeps the commit of each action in the workflows up to date. The actions are pinned to a commit, not to a tag, because
+# a tag can move to other code. One pull request each week, so the updates are few and easy to review.
+#
+# There is no NuGet entry: the pack project depends only on the packages of this repository.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+        # Only the Release workflow uses NuGet/login, so the Build workflow cannot test it. It gets its own pull request.
+        # Read its release notes before the merge.
+        exclude-patterns: ["NuGet/login"]

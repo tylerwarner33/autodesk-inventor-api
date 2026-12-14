@@ -35,6 +35,7 @@ the Release workflow.
 - **No private data.** Do not write user names, machine names, or absolute user paths. Write a variable
 	(ex. `%USERPROFILE%`).
 - **Pin each action to a full commit**, with its version in a comment (ex. `# v6.1.0`). A tag can move to other code.
+	Dependabot opens the pull requests that update them.
 
 ## Check a change
 
