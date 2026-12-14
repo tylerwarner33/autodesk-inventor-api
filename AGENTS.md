@@ -34,9 +34,11 @@ the Release workflow.
 	that exact version.
 - **No private data.** Do not write user names, machine names, or absolute user paths. Write a variable
 	(ex. `%USERPROFILE%`).
+- **Pin each action to a full commit**, with its version in a comment (ex. `# v6.1.0`). A tag can move to other code.
 
 ## Check a change
 
-There are no automated tests. After a change to `Packages.json` or a script, run `Scripts/Build-Packages.ps1`. Then
-build a small project for each framework against `artifacts/packages/`, with an isolated package folder
-(`dotnet build --packages <temporary folder>`), so the global cache keeps no test copy.
+The `Build` workflow builds all packages on each pull request, but there are no automated tests. After a change to
+`Packages.json` or a script, run `Scripts/Build-Packages.ps1`. Then build a small project for each framework against
+`artifacts/packages/`, with an isolated package folder (`dotnet build --packages <temporary folder>`), so the global
+cache keeps no test copy.

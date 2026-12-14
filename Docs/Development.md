@@ -20,7 +20,7 @@ How to build the packages and add an Inventor release or update. To publish them
 | `Source/` | The pack project |
 | `Source/Content/` | The Autodesk files, two folders for each release (the RTM and the newest update) |
 | `.nuget/` | The icon of the packages |
-| `.github/workflows/` | The manual Import and Release workflows, and the weekly Track Updates workflow |
+| `.github/workflows/` | The manual Import and Release workflows, the Build workflow for pull requests, and the weekly Track Updates workflow |
 | `artifacts/` | The built packages. Not in Git. |
 
 ## Build the packages
