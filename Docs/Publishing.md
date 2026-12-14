@@ -11,6 +11,9 @@ It starts only by hand: select **Actions**, **Release**, and **Run workflow**. T
 To test the workflow, or to publish a prerelease, also give a **suffix** (ex. `beta.1`). The packages and the
 release get the version `2027.2.0-beta.1`, and GitHub marks the release as a prerelease.
 
+A stable version (no suffix) comes only from `main`: on another branch, the workflow stops before the build. A
+prerelease and an unlist can run on another branch, ex. to test a change to the workflow before its merge.
+
 ## Unlist a prerelease
 
 After a review, unlist the prerelease packages, so that NuGet.org search shows only the stable versions. Run the
