@@ -18,8 +18,8 @@
 	The script downloads no Autodesk installer, and changes no file. With -CreateIssue, it opens one GitHub issue for
 	each new update or release (with the GitHub CLI), and skips an issue that has the same title.
 
-	If a release notes page that must exist cannot be read, or has no update links, the script stops. Autodesk can
-	change the page names, and a wrong "up to date" result would hide the updates.
+	If a release notes page that must exist cannot be read, or has update links that the script cannot read, the script
+	stops. Autodesk can change the page names, and a wrong "up to date" result would hide the updates.
 
 .PARAMETER ContentFolder
 	The folder with one subfolder for each release. The default is Source/Content/.
@@ -77,19 +77,27 @@ function Get-NewestUpdate([int] $ReleaseYear) {
 	}
 
 	# Ex. updates/Inventor_ReleaseNotes_updates_2026_4_1_fixed_bugs_november_html.html is 2026.4.1, released in
-	# November. 2026_0_1 is 2026.0.1, and 2026_4 is 2026.4.0.
-	$linkPattern = "updates/Inventor_ReleaseNotes_updates_$($ReleaseYear)_(?<release>\d+(?:_\d+)?)_fixed_bugs_(?<month>[a-z]+)_html\.html"
-	$updates = foreach ($linkMatch in [regex]::Matches($indexPage, $linkPattern)) {
+	# November. 2026_0_1 is 2026.0.1, and 2026_4 is 2026.4.0. Each update link of the year must have this format, or a
+	# new update could stay hidden. So the first pattern accepts each path and both types of quotes, and the second one
+	# checks the format.
+	$linkPattern = "^updates/Inventor_ReleaseNotes_updates_$($ReleaseYear)_(?<release>\d+(?:_\d+)?)_fixed_bugs_(?<month>[a-z]+)_html\.html$"
+	$updates = foreach ($hrefMatch in [regex]::Matches($indexPage, "href\s*=\s*[`"'](?<link>[^`"']*_updates_$($ReleaseYear)_[^`"']*)[`"']")) {
+		$link = $hrefMatch.Groups['link'].Value
+		$linkMatch = [regex]::Match($link, $linkPattern)
+		if (-not $linkMatch.Success) {
+			throw "The update link '$link' has an unknown format. Autodesk can have changed the release notes. Read $indexUrl."
+		}
+
 		$releaseParts = @($linkMatch.Groups['release'].Value.Split('_') | ForEach-Object { [int] $_ })
 		$updatePatch = $releaseParts.Count -gt 1 ? $releaseParts[1] : 0
 		[pscustomobject]@{
 			Version         = [version]::new($ReleaseYear, $releaseParts[0], $updatePatch)
 			Month           = (Get-Culture).TextInfo.ToTitleCase($linkMatch.Groups['month'].Value)
-			ReleaseNotesUrl = ($releaseNotesRoot -f $ReleaseYear) + $linkMatch.Value
+			ReleaseNotesUrl = ($releaseNotesRoot -f $ReleaseYear) + $link
 		}
 	}
 
-	return @($updates | Sort-Object Version -Descending)[0]
+	return $updates | Sort-Object Version -Descending | Select-Object -First 1
 }
 
 function New-UpdateIssueBody([pscustomobject] $Result) {
