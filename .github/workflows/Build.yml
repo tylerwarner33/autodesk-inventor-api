@@ -1,0 +1,40 @@
+# Builds the packages of all versions in Source/Content/ on each pull request, to show that they still build. It
+# publishes nothing and keeps no packages. It also runs on a pull request from a fork, so it must need only read access:
+# do not change the trigger to pull_request_target, which gives a write token to a run for the code of a fork.
+#
+# A pull request from the Import workflow does not start this workflow, because GITHUB_TOKEN opened it. The Import
+# workflow builds its version before it opens the pull request.
+name: Build
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - 'Docs/**'
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Packages
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build NuGet Packages
+        shell: pwsh
+        run: ./Scripts/Build-Packages.ps1
